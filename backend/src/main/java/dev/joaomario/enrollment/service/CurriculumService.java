@@ -8,6 +8,7 @@ import dev.joaomario.enrollment.dto.curriculum.OfferingRequest;
 import dev.joaomario.enrollment.dto.curriculum.OfferingResponse;
 import dev.joaomario.enrollment.dto.curriculum.PeriodRequest;
 import dev.joaomario.enrollment.dto.curriculum.PeriodResponse;
+import dev.joaomario.enrollment.dto.professor.ProfessorOfferingResponse;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
@@ -22,11 +23,13 @@ import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
+import dev.joaomario.enrollment.security.CurrentUserProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -52,16 +55,18 @@ public class CurriculumService {
     private final ProfessorRepository professorRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final BillingNotifier billingNotifier;
+    private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
 
     public CurriculumService(CurriculumRepository curriculumRepository, DisciplineRepository disciplineRepository,
                              ProfessorRepository professorRepository, EnrollmentRepository enrollmentRepository,
-                             BillingNotifier billingNotifier, Clock clock) {
+                             BillingNotifier billingNotifier, CurrentUserProvider currentUserProvider, Clock clock) {
         this.curriculumRepository = curriculumRepository;
         this.disciplineRepository = disciplineRepository;
         this.professorRepository = professorRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.billingNotifier = billingNotifier;
+        this.currentUserProvider = currentUserProvider;
         this.clock = clock;
     }
 
@@ -143,6 +148,39 @@ public class CurriculumService {
                 countOfferings(curriculum, OfferingStatus.CANCELLED), studentIds.size());
     }
 
+    public List<ProfessorOfferingResponse> listProfessorOfferings() {
+        String professorId = currentUserProvider.getCurrentUser().getId();
+        List<Curriculum> curricula = curriculumRepository.findByOfferingsProfessorIdOrderBySemesterDesc(professorId);
+        List<ProfessorOfferingResponse> responses = new ArrayList<>();
+        for (Curriculum curriculum : curricula) {
+            List<Offering> taught = curriculum.getOfferings().stream()
+                    .filter(offering -> offering.isTaughtBy(professorId))
+                    .toList();
+            Map<String, Discipline> disciplines = disciplineRepository
+                    .findAllById(taught.stream().map(Offering::getDisciplineId).toList()).stream()
+                    .collect(Collectors.toMap(Discipline::getId, Function.identity()));
+            for (Offering offering : taught) {
+                responses.add(toProfessorOfferingResponse(curriculum, offering,
+                        disciplines.get(offering.getDisciplineId())));
+            }
+        }
+        responses.sort(Comparator.comparing(ProfessorOfferingResponse::semester).reversed()
+                .thenComparing(ProfessorOfferingResponse::code));
+        return responses;
+    }
+
+    private ProfessorOfferingResponse toProfessorOfferingResponse(Curriculum curriculum, Offering offering,
+                                                                  Discipline discipline) {
+        return new ProfessorOfferingResponse(curriculum.getId(), curriculum.getSemester(), offering.getDisciplineId(),
+                discipline.getCode(), discipline.getName(), offering.getStatus(),
+                countEnrolled(curriculum.getId(), offering.getDisciplineId()));
+    }
+
+    private long countEnrolled(String curriculumId, String disciplineId) {
+        return enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn(curriculumId, disciplineId,
+                COUNTED_STATUSES);
+    }
+
     private void applyResult(Enrollment enrollment, Curriculum curriculum) {
         boolean offeringIsActive = curriculum.findOffering(enrollment.getDisciplineId())
                 .map(offering -> offering.getStatus() == OfferingStatus.ACTIVE)
@@ -189,8 +227,7 @@ public class CurriculumService {
 
     private OfferingResponse toOfferingResponse(String curriculumId, Offering offering, Discipline discipline,
                                                 Professor professor) {
-        long activeEnrollments = enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn(curriculumId,
-                offering.getDisciplineId(), COUNTED_STATUSES);
+        long activeEnrollments = countEnrolled(curriculumId, offering.getDisciplineId());
         long vacancies = Math.max(0, Offering.MAX_STUDENTS - activeEnrollments);
         return new OfferingResponse(offering.getDisciplineId(), discipline.getCode(), discipline.getName(),
                 discipline.getCredits(), offering.getProfessorId(), professor.getName(), offering.getStatus(),

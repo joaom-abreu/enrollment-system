@@ -3,18 +3,25 @@ package dev.joaomario.enrollment.service;
 import dev.joaomario.enrollment.dto.enrollment.EnrolledDisciplineResponse;
 import dev.joaomario.enrollment.dto.enrollment.EnrollmentRequest;
 import dev.joaomario.enrollment.dto.enrollment.EnrollmentResponse;
+import dev.joaomario.enrollment.dto.roster.RosterEntryResponse;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.ForbiddenException;
 import dev.joaomario.enrollment.exception.NotFoundException;
+import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.model.Enrollment;
 import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.EnrollmentType;
 import dev.joaomario.enrollment.model.Offering;
+import dev.joaomario.enrollment.model.Role;
+import dev.joaomario.enrollment.model.Student;
+import dev.joaomario.enrollment.model.User;
+import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.EnrollmentRepository;
+import dev.joaomario.enrollment.repository.StudentRepository;
 import dev.joaomario.enrollment.security.CurrentUserProvider;
 import org.springframework.stereotype.Service;
 
@@ -41,20 +48,28 @@ public class EnrollmentService {
             "Você já tem %d matrículas optativas ativas neste semestre.";
     private static final String NO_VACANCY_MESSAGE = "Inscrições encerradas: a disciplina atingiu %d alunos.";
     private static final String NOT_OWNER_MESSAGE = "Você só pode cancelar as suas matrículas.";
+    private static final String ROSTER_FORBIDDEN_MESSAGE = "Você não tem acesso a esta turma.";
+    private static final List<EnrollmentStatus> ROSTER_STATUSES =
+            List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED);
 
     private final EnrollmentRepository enrollmentRepository;
     private final CurriculumRepository curriculumRepository;
     private final DisciplineRepository disciplineRepository;
+    private final StudentRepository studentRepository;
+    private final CourseRepository courseRepository;
     private final CurrentUserProvider currentUserProvider;
     private final BillingNotifier billingNotifier;
     private final Clock clock;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository, CurriculumRepository curriculumRepository,
-                             DisciplineRepository disciplineRepository, CurrentUserProvider currentUserProvider,
+                             DisciplineRepository disciplineRepository, StudentRepository studentRepository,
+                             CourseRepository courseRepository, CurrentUserProvider currentUserProvider,
                              BillingNotifier billingNotifier, Clock clock) {
         this.enrollmentRepository = enrollmentRepository;
         this.curriculumRepository = curriculumRepository;
         this.disciplineRepository = disciplineRepository;
+        this.studentRepository = studentRepository;
+        this.courseRepository = courseRepository;
         this.currentUserProvider = currentUserProvider;
         this.billingNotifier = billingNotifier;
         this.clock = clock;
@@ -107,6 +122,36 @@ public class EnrollmentService {
         Enrollment cancelled = enrollmentRepository.save(enrollment);
         billingNotifier.notifyEnrollmentChanged(studentId, curriculum);
         return toResponse(cancelled, curriculum, findDiscipline(enrollment.getDisciplineId()));
+    }
+
+    public List<RosterEntryResponse> listRoster(String curriculumId, String disciplineId) {
+        User user = currentUserProvider.getCurrentUser();
+        Offering offering = findCurriculum(curriculumId).findOffering(disciplineId)
+                .orElseThrow(() -> new NotFoundException(NOT_OFFERED_MESSAGE));
+        if (!canSeeRoster(user, offering)) {
+            throw new ForbiddenException(ROSTER_FORBIDDEN_MESSAGE);
+        }
+        List<Enrollment> enrollments = enrollmentRepository.findByCurriculumIdAndDisciplineIdAndStatusIn(curriculumId,
+                disciplineId, ROSTER_STATUSES);
+        Map<String, Student> students = studentRepository
+                .findAllById(enrollments.stream().map(Enrollment::getStudentId).toList()).stream()
+                .collect(Collectors.toMap(Student::getId, Function.identity()));
+        Map<String, String> courseNames = courseRepository.findAll().stream()
+                .collect(Collectors.toMap(Course::getId, Course::getName));
+        return enrollments.stream()
+                .map(enrollment -> toRosterEntry(enrollment, students.get(enrollment.getStudentId()), courseNames))
+                .sorted(Comparator.comparing(RosterEntryResponse::name))
+                .toList();
+    }
+
+    private boolean canSeeRoster(User user, Offering offering) {
+        return user.getRole() == Role.SECRETARY
+                || (user.getRole() == Role.PROFESSOR && offering.isTaughtBy(user.getId()));
+    }
+
+    private RosterEntryResponse toRosterEntry(Enrollment enrollment, Student student, Map<String, String> courseNames) {
+        return new RosterEntryResponse(student.getId(), student.getName(), student.getRegistrationNumber(),
+                courseNames.get(student.getCourseId()), enrollment.getType(), enrollment.getStatus());
     }
 
     private void requireOpenPeriod(Curriculum curriculum) {

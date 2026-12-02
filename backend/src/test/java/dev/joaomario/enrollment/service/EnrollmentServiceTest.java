@@ -2,19 +2,26 @@ package dev.joaomario.enrollment.service;
 
 import dev.joaomario.enrollment.dto.enrollment.EnrollmentRequest;
 import dev.joaomario.enrollment.dto.enrollment.EnrollmentResponse;
+import dev.joaomario.enrollment.dto.roster.RosterEntryResponse;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.ForbiddenException;
 import dev.joaomario.enrollment.exception.NotFoundException;
+import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.model.Enrollment;
 import dev.joaomario.enrollment.model.EnrollmentPeriod;
 import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.EnrollmentType;
+import dev.joaomario.enrollment.model.Professor;
+import dev.joaomario.enrollment.model.Secretary;
 import dev.joaomario.enrollment.model.Student;
+import dev.joaomario.enrollment.model.User;
+import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.EnrollmentRepository;
+import dev.joaomario.enrollment.repository.StudentRepository;
 import dev.joaomario.enrollment.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,6 +67,12 @@ class EnrollmentServiceTest {
     private DisciplineRepository disciplineRepository;
 
     @Mock
+    private StudentRepository studentRepository;
+
+    @Mock
+    private CourseRepository courseRepository;
+
+    @Mock
     private CurrentUserProvider currentUserProvider;
 
     @Mock
@@ -70,7 +84,7 @@ class EnrollmentServiceTest {
 
     private EnrollmentService serviceOn(Instant now) {
         return new EnrollmentService(enrollmentRepository, curriculumRepository, disciplineRepository,
-                currentUserProvider, billingNotifier, Clock.fixed(now, ZONE));
+                studentRepository, courseRepository, currentUserProvider, billingNotifier, Clock.fixed(now, ZONE));
     }
 
     private static <T> T withId(T document, String id) {
@@ -244,5 +258,73 @@ class EnrollmentServiceTest {
         assertThat(cancelled.cancelledAt()).isEqualTo(NOW);
         assertThat(enrolledAgain.status()).isEqualTo(EnrollmentStatus.ACTIVE);
         verify(billingNotifier, times(2)).notifyEnrollmentChanged(eq("student-1"), any(Curriculum.class));
+    }
+
+    private void rosterOf(String curriculumId) {
+        Curriculum curriculum = curriculumWithOffering();
+        when(curriculumRepository.findById(curriculumId)).thenReturn(Optional.of(curriculum));
+    }
+
+    private void loggedInAs(User user) {
+        when(currentUserProvider.getCurrentUser()).thenReturn(user);
+    }
+
+    @Test
+    void professorOfTheOfferingSeesTheRosterSortedByName() {
+        loggedInAs(withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1"));
+        rosterOf("c-1");
+        Student pedro = withId(new Student("aluno.pedro", "hash", "Pedro Antunes", NOW, "2027002", "course-1"), "student-2");
+        when(enrollmentRepository.findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(List.of(
+                new Enrollment("student-2", "c-1", "d-1", EnrollmentType.OPTIONAL, NOW),
+                new Enrollment("student-1", "c-1", "d-1", EnrollmentType.MANDATORY, NOW)));
+        when(studentRepository.findAllById(List.of("student-2", "student-1"))).thenReturn(List.of(pedro, maria));
+        when(courseRepository.findAll()).thenReturn(List.of(withId(new Course("Engenharia de Software", 240), "course-1")));
+
+        List<RosterEntryResponse> roster = serviceOn(NOW).listRoster("c-1", "d-1");
+
+        assertThat(roster).extracting(RosterEntryResponse::name).containsExactly("Maria", "Pedro Antunes");
+        assertThat(roster.getFirst().registrationNumber()).isEqualTo("2027001");
+        assertThat(roster.getFirst().courseName()).isEqualTo("Engenharia de Software");
+        assertThat(roster.getLast().type()).isEqualTo(EnrollmentType.OPTIONAL);
+    }
+
+    @Test
+    void professorOfAnotherOfferingIsForbidden() {
+        loggedInAs(withId(new Professor("prof.bruno", "hash", "Bruno", NOW), "p-2"));
+        rosterOf("c-1");
+
+        assertThatThrownBy(() -> serviceOn(NOW).listRoster("c-1", "d-1"))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessage("Você não tem acesso a esta turma.");
+        verify(enrollmentRepository, never()).findByCurriculumIdAndDisciplineIdAndStatusIn(any(), any(), any());
+    }
+
+    @Test
+    void secretarySeesAnyRoster() {
+        loggedInAs(withId(new Secretary("secretaria", "hash", "Secretaria Acadêmica", NOW), "s-1"));
+        rosterOf("c-1");
+        when(enrollmentRepository.findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(List.of());
+
+        assertThat(serviceOn(NOW).listRoster("c-1", "d-1")).isEmpty();
+    }
+
+    @Test
+    void studentCannotSeeARoster() {
+        rosterOf("c-1");
+
+        assertThatThrownBy(() -> serviceOn(NOW).listRoster("c-1", "d-1")).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void rosterAsksOnlyForActiveAndConfirmedEnrollments() {
+        loggedInAs(withId(new Secretary("secretaria", "hash", "Secretaria Acadêmica", NOW), "s-1"));
+        rosterOf("c-1");
+
+        serviceOn(NOW).listRoster("c-1", "d-1");
+
+        verify(enrollmentRepository).findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED));
     }
 }

@@ -27,7 +27,7 @@ public class Offering {
     }
 
     public boolean isTaughtBy(String professorId) {
-        throw new UnsupportedOperationException("Não implementado");
+        return this.professorId.equals(professorId);
     }
 
     public String getDisciplineId() {

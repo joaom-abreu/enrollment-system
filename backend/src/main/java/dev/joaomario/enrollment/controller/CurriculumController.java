@@ -6,7 +6,9 @@ import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumSummaryResponse;
 import dev.joaomario.enrollment.dto.curriculum.OfferingRequest;
 import dev.joaomario.enrollment.dto.curriculum.PeriodRequest;
+import dev.joaomario.enrollment.dto.roster.RosterEntryResponse;
 import dev.joaomario.enrollment.service.CurriculumService;
+import dev.joaomario.enrollment.service.EnrollmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,9 +28,11 @@ import java.util.List;
 public class CurriculumController {
 
     private final CurriculumService curriculumService;
+    private final EnrollmentService enrollmentService;
 
-    public CurriculumController(CurriculumService curriculumService) {
+    public CurriculumController(CurriculumService curriculumService, EnrollmentService enrollmentService) {
         this.curriculumService = curriculumService;
+        this.enrollmentService = enrollmentService;
     }
 
     @GetMapping
@@ -44,6 +48,11 @@ public class CurriculumController {
     @GetMapping("/{id}")
     public CurriculumResponse get(@PathVariable String id) {
         return curriculumService.get(id);
+    }
+
+    @GetMapping("/{id}/offerings/{disciplineId}/students")
+    public List<RosterEntryResponse> roster(@PathVariable String id, @PathVariable String disciplineId) {
+        return enrollmentService.listRoster(id, disciplineId);
     }
 
     @PostMapping

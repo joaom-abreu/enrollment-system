@@ -42,4 +42,12 @@ class OfferingTest {
 
         assertThat(offering.getStatus()).isEqualTo(OfferingStatus.CANCELLED);
     }
+
+    @Test
+    void isTaughtOnlyByItsProfessor() {
+        Offering offering = new Offering("discipline-1", "professor-1");
+
+        assertThat(offering.isTaughtBy("professor-1")).isTrue();
+        assertThat(offering.isTaughtBy("professor-2")).isFalse();
+    }
 }

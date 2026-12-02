@@ -9,6 +9,8 @@ public interface CurriculumRepository extends MongoRepository<Curriculum, String
 
     List<Curriculum> findAllByOrderBySemesterDesc();
 
+    List<Curriculum> findByOfferingsProfessorIdOrderBySemesterDesc(String professorId);
+
     boolean existsBySemester(String semester);
 
     boolean existsByOfferingsDisciplineId(String disciplineId);

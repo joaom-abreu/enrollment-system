@@ -5,6 +5,7 @@ import dev.joaomario.enrollment.dto.curriculum.CurriculumCreateRequest;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
 import dev.joaomario.enrollment.dto.curriculum.OfferingRequest;
 import dev.joaomario.enrollment.dto.curriculum.PeriodRequest;
+import dev.joaomario.enrollment.dto.professor.ProfessorOfferingResponse;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
@@ -20,6 +21,7 @@ import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
+import dev.joaomario.enrollment.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
@@ -64,13 +67,16 @@ class CurriculumServiceTest {
     @Mock
     private BillingNotifier billingNotifier;
 
+    @Mock
+    private CurrentUserProvider currentUserProvider;
+
     private CurriculumService curriculumService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
         curriculumService = new CurriculumService(curriculumRepository, disciplineRepository, professorRepository,
-                enrollmentRepository, billingNotifier, fixedClock);
+                enrollmentRepository, billingNotifier, currentUserProvider, fixedClock);
     }
 
     private static Curriculum curriculum(String id, String semester, LocalDate start, LocalDate end) {
@@ -296,5 +302,30 @@ class CurriculumServiceTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("O período de matrículas deste semestre já foi encerrado.");
         verify(curriculumRepository, never()).save(any());
+    }
+
+    @Test
+    void professorSeesOnlyTheirOwnOfferingsWithTheNumberOfStudents() {
+        Professor ana = withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1");
+        Curriculum older = curriculum("c-1", "2026/2", TODAY.minusMonths(6), TODAY.minusMonths(5));
+        older.addOffering("d-1", "p-1");
+        older.addOffering("d-2", "p-2");
+        Curriculum newer = curriculum("c-2", "2027/1", TODAY, TODAY.plusDays(14));
+        newer.addOffering("d-3", "p-1");
+        when(currentUserProvider.getCurrentUser()).thenReturn(ana);
+        when(curriculumRepository.findByOfferingsProfessorIdOrderBySemesterDesc("p-1")).thenReturn(List.of(newer, older));
+        when(disciplineRepository.findAllById(List.of("d-3")))
+                .thenReturn(List.of(withId(new Discipline("ES-301", "Arquitetura de Software", 4, "course-1"), "d-3")));
+        when(disciplineRepository.findAllById(List.of("d-1")))
+                .thenReturn(List.of(withId(new Discipline("ES-101", "Algoritmos", 4, "course-1"), "d-1")));
+        when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn("c-2", "d-3",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(3L);
+
+        List<ProfessorOfferingResponse> offerings = curriculumService.listProfessorOfferings();
+
+        assertThat(offerings).extracting(ProfessorOfferingResponse::semester, ProfessorOfferingResponse::code)
+                .containsExactly(tuple("2027/1", "ES-301"),
+                        tuple("2026/2", "ES-101"));
+        assertThat(offerings.getFirst().activeEnrollments()).isEqualTo(3);
     }
 }

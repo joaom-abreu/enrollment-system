@@ -1,8 +1,10 @@
 package dev.joaomario.enrollment.controller;
 
 import dev.joaomario.enrollment.dto.professor.ProfessorCreateRequest;
+import dev.joaomario.enrollment.dto.professor.ProfessorOfferingResponse;
 import dev.joaomario.enrollment.dto.professor.ProfessorResponse;
 import dev.joaomario.enrollment.dto.professor.ProfessorUpdateRequest;
+import dev.joaomario.enrollment.service.CurriculumService;
 import dev.joaomario.enrollment.service.ProfessorService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,14 +25,21 @@ import java.util.List;
 public class ProfessorController {
 
     private final ProfessorService professorService;
+    private final CurriculumService curriculumService;
 
-    public ProfessorController(ProfessorService professorService) {
+    public ProfessorController(ProfessorService professorService, CurriculumService curriculumService) {
         this.professorService = professorService;
+        this.curriculumService = curriculumService;
     }
 
     @GetMapping
     public List<ProfessorResponse> list() {
         return professorService.list();
+    }
+
+    @GetMapping("/me/offerings")
+    public List<ProfessorOfferingResponse> myOfferings() {
+        return curriculumService.listProfessorOfferings();
     }
 
     @PostMapping
