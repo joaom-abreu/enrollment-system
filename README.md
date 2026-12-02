@@ -33,6 +33,7 @@ Etapa atual: **Modelo de Análise** (diagrama de casos de uso e histórias de us
 - [Regras de Negócio](#-regras-de-negócio)
 - [Histórias de Usuário](#-histórias-de-usuário)
 - [Tecnologias Utilizadas](#-tecnologias-utilizadas)
+- [Arquitetura](#-arquitetura)
 - [Instalação e Execução](#-instalação-e-execução)
 - [Estrutura de Pastas](#-estrutura-de-pastas)
 - [Demonstração](#-demonstração)
@@ -332,6 +333,22 @@ Tecnologias previstas para o projeto:
 
 * **CI:** GitHub Actions
 * **Diagramas:** PlantUML
+
+---
+
+## 🏗 Arquitetura
+
+### Diagrama de Classes
+
+<img src="./docs/uml/v1/classes.png" alt="Diagrama de classes v1" width="800px">
+
+Fonte em PlantUML: [`docs/uml/v1/classes.puml`](./docs/uml/v1/classes.puml).
+
+- Cada classe com estereótipo (`<<students>>`, `<<curricula>>`...) é um documento do MongoDB salvo na coleção com esse nome.
+- `User` é abstrata: aluno, professor e secretaria herdam os dados de login, e cada perfil fica na sua própria coleção.
+- `EnrollmentPeriod` e `Offering` ficam embutidos no `Curriculum` (composição), porque só existem dentro do semestre.
+- As outras associações são guardadas como id do documento (por exemplo, `Enrollment.studentId`).
+- As regras de estado ficam nos métodos das próprias classes, como `Offering.hasVacancy` e `Enrollment.cancel`.
 
 ---
 
