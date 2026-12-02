@@ -49,8 +49,8 @@ public class EnrollmentService {
     private static final String NO_VACANCY_MESSAGE = "Inscrições encerradas: a disciplina atingiu %d alunos.";
     private static final String NOT_OWNER_MESSAGE = "Você só pode cancelar as suas matrículas.";
     private static final String ROSTER_FORBIDDEN_MESSAGE = "Você não tem acesso a esta turma.";
-    private static final List<EnrollmentStatus> ROSTER_STATUSES =
-            List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED);
+    private static final List<EnrollmentStatus> ROSTER_STATUSES = List.of(EnrollmentStatus.ACTIVE,
+            EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED);
 
     private final EnrollmentRepository enrollmentRepository;
     private final CurriculumRepository curriculumRepository;

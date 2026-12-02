@@ -101,7 +101,7 @@ Fonte em PlantUML: [`docs/uml/v2/casos-de-uso.puml`](./docs/uml/v2/casos-de-uso.
 | RN10 | Depois de cada matrícula ou cancelamento, o sistema de cobranças recebe a lista atual de disciplinas ativas do aluno no semestre, com o total de créditos. |
 | RN11 | Só a secretaria encerra o período, uma única vez e a partir da data de início. Oferta com 3 ou mais matrículas ativas fica ativa e as matrículas dela são confirmadas; as outras são canceladas. Cada aluno que tinha matrícula ativa recebe uma notificação final de cobrança só com as disciplinas confirmadas, mesmo que a lista fique vazia. |
 | RN12 | Depois do encerramento, o semestre fica só para leitura. |
-| RN13 | O professor só vê as próprias ofertas e a lista de alunos delas. A secretaria vê de todas. |
+| RN13 | O professor só vê as próprias ofertas e a lista de alunos delas. A secretaria vê de todas. A lista e a contagem de alunos incluem as matrículas ativas e, depois do encerramento, as confirmadas e as de disciplina cancelada; as canceladas pelo aluno não aparecem. |
 | RN14 | Não dá para excluir curso com disciplinas ou alunos, disciplina que está em algum currículo ou tem matrículas, professor com ofertas nem aluno com matrículas. |
 
 > [!NOTE]
@@ -294,7 +294,7 @@ Fonte em PlantUML: [`docs/uml/v2/casos-de-uso.puml`](./docs/uml/v2/casos-de-uso.
 
 **Critérios de aceitação**
 - Vejo só as minhas ofertas, agrupadas por semestre, com o número de alunos de cada uma.
-- A lista mostra nome, número de matrícula, curso, tipo e status de cada aluno, sem as matrículas canceladas.
+- A lista mostra nome, número de matrícula, curso, tipo e status de cada aluno, sem as matrículas canceladas pelo aluno. Depois do encerramento, os alunos de disciplina cancelada continuam na lista, com o status "Disciplina cancelada".
 - Não consigo ver a lista de uma disciplina de outro professor.
 - A secretaria consegue ver a lista de qualquer disciplina.
 
@@ -584,7 +584,7 @@ A documentação completa, com os formatos de entrada e saída, está no Swagger
 
 ```bash
 cd backend
-./mvnw test          # 142 testes do back-end
+./mvnw test          # 143 testes do back-end
 
 cd ../frontend
 npm run lint

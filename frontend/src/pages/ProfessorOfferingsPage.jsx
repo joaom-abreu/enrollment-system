@@ -59,7 +59,7 @@ function ProfessorOfferingsPage() {
                     <td>
                       <StatusBadge tone={offeringStatusTone(offering)}>{offeringStatusLabel(offering)}</StatusBadge>
                     </td>
-                    <td>{offering.activeEnrollments}</td>
+                    <td>{offering.enrolledStudents}</td>
                     <td>
                       <Link to={`/turmas/${offering.curriculumId}/${offering.disciplineId}`}>Ver alunos</Link>
                     </td>

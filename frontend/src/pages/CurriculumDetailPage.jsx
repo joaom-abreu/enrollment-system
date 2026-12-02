@@ -21,6 +21,7 @@ import styles from "./CurriculumDetailPage.module.css";
 const CLOSED_STATUS = "CLOSED";
 const FIX_FIELDS_MESSAGE = "Confira os campos destacados.";
 const MIN_STUDENTS = 3;
+const NO_VACANCIES_AFTER_CLOSE = "—";
 
 function closeConfirmation(semester) {
   return (
@@ -208,8 +209,8 @@ function CurriculumDetailPage() {
                   <td>{offering.credits}</td>
                   <td>{offering.professorName}</td>
                   <td>{offeringStatusLabel(offering)}</td>
-                  <td>{offering.activeEnrollments}</td>
-                  <td>{offering.vacancies}</td>
+                  <td>{offering.enrolledStudents}</td>
+                  <td>{isClosed ? NO_VACANCIES_AFTER_CLOSE : offering.vacancies}</td>
                   <td>
                     <div className={styles.rowActions}>
                       <Link to={`/turmas/${curriculum.id}/${offering.disciplineId}`}>Ver alunos</Link>

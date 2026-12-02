@@ -47,8 +47,8 @@ public class CurriculumService {
     private static final String HAS_ACTIVE_ENROLLMENTS_MESSAGE =
             "Não é possível remover uma oferta com matrículas ativas.";
     private static final String SEMESTER_FIELD = "semester";
-    private static final List<EnrollmentStatus> COUNTED_STATUSES =
-            List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED);
+    private static final List<EnrollmentStatus> COUNTED_STATUSES = List.of(EnrollmentStatus.ACTIVE,
+            EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED);
 
     private final CurriculumRepository curriculumRepository;
     private final DisciplineRepository disciplineRepository;
@@ -227,10 +227,10 @@ public class CurriculumService {
 
     private OfferingResponse toOfferingResponse(String curriculumId, Offering offering, Discipline discipline,
                                                 Professor professor) {
-        long activeEnrollments = countEnrolled(curriculumId, offering.getDisciplineId());
-        long vacancies = Math.max(0, Offering.MAX_STUDENTS - activeEnrollments);
+        long enrolledStudents = countEnrolled(curriculumId, offering.getDisciplineId());
+        long vacancies = Math.max(0, Offering.MAX_STUDENTS - enrolledStudents);
         return new OfferingResponse(offering.getDisciplineId(), discipline.getCode(), discipline.getName(),
                 discipline.getCredits(), offering.getProfessorId(), professor.getName(), offering.getStatus(),
-                activeEnrollments, vacancies);
+                enrolledStudents, vacancies);
     }
 }

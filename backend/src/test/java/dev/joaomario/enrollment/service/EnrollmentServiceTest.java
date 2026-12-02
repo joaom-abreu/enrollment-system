@@ -275,7 +275,7 @@ class EnrollmentServiceTest {
         rosterOf("c-1");
         Student pedro = withId(new Student("aluno.pedro", "hash", "Pedro Antunes", NOW, "2027002", "course-1"), "student-2");
         when(enrollmentRepository.findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
-                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(List.of(
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED))).thenReturn(List.of(
                 new Enrollment("student-2", "c-1", "d-1", EnrollmentType.OPTIONAL, NOW),
                 new Enrollment("student-1", "c-1", "d-1", EnrollmentType.MANDATORY, NOW)));
         when(studentRepository.findAllById(List.of("student-2", "student-1"))).thenReturn(List.of(pedro, maria));
@@ -305,7 +305,7 @@ class EnrollmentServiceTest {
         loggedInAs(withId(new Secretary("secretaria", "hash", "Secretaria Acadêmica", NOW), "s-1"));
         rosterOf("c-1");
         when(enrollmentRepository.findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
-                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(List.of());
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED))).thenReturn(List.of());
 
         assertThat(serviceOn(NOW).listRoster("c-1", "d-1")).isEmpty();
     }
@@ -318,13 +318,13 @@ class EnrollmentServiceTest {
     }
 
     @Test
-    void rosterAsksOnlyForActiveAndConfirmedEnrollments() {
+    void rosterAsksForActiveConfirmedAndDisciplineCancelledEnrollments() {
         loggedInAs(withId(new Secretary("secretaria", "hash", "Secretaria Acadêmica", NOW), "s-1"));
         rosterOf("c-1");
 
         serviceOn(NOW).listRoster("c-1", "d-1");
 
         verify(enrollmentRepository).findByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
-                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED));
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED));
     }
 }

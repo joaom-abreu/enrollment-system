@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -169,7 +170,7 @@ class CurriculumServiceTest {
             assertThat(offering.code()).isEqualTo("ES-201");
             assertThat(offering.professorName()).isEqualTo("Ana Ribeiro");
             assertThat(offering.status()).isEqualTo(OfferingStatus.OPEN);
-            assertThat(offering.activeEnrollments()).isZero();
+            assertThat(offering.enrolledStudents()).isZero();
             assertThat(offering.vacancies()).isEqualTo(60);
         });
     }
@@ -202,7 +203,7 @@ class CurriculumServiceTest {
     }
 
     @Test
-    void offeringResponseCountsActiveAndConfirmedEnrollmentsAndVacancies() {
+    void offeringResponseCountsEnrolledStudentsAndVacancies() {
         Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
         curriculum.addOffering("d-1", "p-1");
         when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
@@ -211,11 +212,11 @@ class CurriculumServiceTest {
         when(professorRepository.findAllById(anyList()))
                 .thenReturn(List.of(withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1")));
         when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
-                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(58L);
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED))).thenReturn(58L);
 
         CurriculumResponse response = curriculumService.get("c-1");
 
-        assertThat(response.offerings().getFirst().activeEnrollments()).isEqualTo(58);
+        assertThat(response.offerings().getFirst().enrolledStudents()).isEqualTo(58);
         assertThat(response.offerings().getFirst().vacancies()).isEqualTo(2);
     }
 
@@ -319,13 +320,33 @@ class CurriculumServiceTest {
         when(disciplineRepository.findAllById(List.of("d-1")))
                 .thenReturn(List.of(withId(new Discipline("ES-101", "Algoritmos", 4, "course-1"), "d-1")));
         when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn("c-2", "d-3",
-                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(3L);
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED))).thenReturn(3L);
 
         List<ProfessorOfferingResponse> offerings = curriculumService.listProfessorOfferings();
 
         assertThat(offerings).extracting(ProfessorOfferingResponse::semester, ProfessorOfferingResponse::code)
                 .containsExactly(tuple("2027/1", "ES-301"),
                         tuple("2026/2", "ES-101"));
-        assertThat(offerings.getFirst().activeEnrollments()).isEqualTo(3);
+        assertThat(offerings.getFirst().enrolledStudents()).isEqualTo(3);
+    }
+
+    @Test
+    void cancelledOfferingKeepsItsStudentCountAfterClosing() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY.minusDays(5), TODAY.plusDays(5));
+        curriculum.addOffering("d-1", "p-1");
+        curriculum.closeEnrollment(Map.of("d-1", 2L), TODAY, NOW);
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(disciplineRepository.findAllById(anyList()))
+                .thenReturn(List.of(withId(new Discipline("ES-202", "Banco de Dados", 4, "course-1"), "d-1")));
+        when(professorRepository.findAllById(anyList()))
+                .thenReturn(List.of(withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1")));
+        when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED, EnrollmentStatus.DISCIPLINE_CANCELLED)))
+                .thenReturn(2L);
+
+        CurriculumResponse response = curriculumService.get("c-1");
+
+        assertThat(response.offerings().getFirst().status()).isEqualTo(OfferingStatus.CANCELLED);
+        assertThat(response.offerings().getFirst().enrolledStudents()).isEqualTo(2);
     }
 }
