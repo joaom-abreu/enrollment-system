@@ -69,7 +69,10 @@ public class Curriculum {
     }
 
     public void closeEnrollment(Map<String, Long> activeEnrollmentsByDiscipline, LocalDate today, Instant now) {
-        throw new UnsupportedOperationException("Não implementado");
+        enrollmentPeriod.close(today, now);
+        for (Offering offering : offerings) {
+            offering.confirmOrCancel(activeEnrollmentsByDiscipline.getOrDefault(offering.getDisciplineId(), 0L));
+        }
     }
 
     private void requireNotClosed() {

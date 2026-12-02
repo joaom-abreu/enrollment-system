@@ -24,4 +24,22 @@ class OfferingTest {
 
         assertThat(offering.hasVacancy(0)).isFalse();
     }
+
+    @Test
+    void confirmOrCancelActivatesWithThreeStudents() {
+        Offering offering = new Offering("discipline-1", "professor-1");
+
+        offering.confirmOrCancel(3);
+
+        assertThat(offering.getStatus()).isEqualTo(OfferingStatus.ACTIVE);
+    }
+
+    @Test
+    void confirmOrCancelCancelsWithTwoStudents() {
+        Offering offering = new Offering("discipline-1", "professor-1");
+
+        offering.confirmOrCancel(2);
+
+        assertThat(offering.getStatus()).isEqualTo(OfferingStatus.CANCELLED);
+    }
 }

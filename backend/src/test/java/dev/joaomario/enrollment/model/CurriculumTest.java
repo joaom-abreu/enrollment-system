@@ -7,6 +7,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -90,5 +91,21 @@ class CurriculumTest {
 
         assertThatThrownBy(() -> curriculum.getOfferings().add(new Offering("x", "y")))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void closeEnrollmentClosesThePeriodAndConfirmsOrCancelsEachOffering() {
+        Curriculum curriculum = newCurriculum();
+        curriculum.addOffering("with-three", "professor-1");
+        curriculum.addOffering("with-two", "professor-1");
+        curriculum.addOffering("with-none", "professor-1");
+
+        curriculum.closeEnrollment(Map.of("with-three", 3L, "with-two", 2L), START.plusDays(10),
+                Instant.parse("2027-02-11T12:00:00Z"));
+
+        assertThat(curriculum.isClosed()).isTrue();
+        assertThat(curriculum.findOffering("with-three").orElseThrow().getStatus()).isEqualTo(OfferingStatus.ACTIVE);
+        assertThat(curriculum.findOffering("with-two").orElseThrow().getStatus()).isEqualTo(OfferingStatus.CANCELLED);
+        assertThat(curriculum.findOffering("with-none").orElseThrow().getStatus()).isEqualTo(OfferingStatus.CANCELLED);
     }
 }

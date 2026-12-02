@@ -13,6 +13,8 @@ public interface EnrollmentRepository extends MongoRepository<Enrollment, String
 
     List<Enrollment> findByStudentIdAndCurriculumId(String studentId, String curriculumId);
 
+    List<Enrollment> findByCurriculumIdAndStatus(String curriculumId, EnrollmentStatus status);
+
     List<Enrollment> findByStudentIdAndCurriculumIdAndStatus(String studentId, String curriculumId,
                                                              EnrollmentStatus status);
 

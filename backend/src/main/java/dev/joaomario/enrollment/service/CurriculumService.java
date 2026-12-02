@@ -1,5 +1,6 @@
 package dev.joaomario.enrollment.service;
 
+import dev.joaomario.enrollment.dto.curriculum.CloseResultResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumCreateRequest;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumSummaryResponse;
@@ -11,9 +12,11 @@ import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.Enrollment;
 import dev.joaomario.enrollment.model.EnrollmentPeriod;
 import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.Offering;
+import dev.joaomario.enrollment.model.OfferingStatus;
 import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
@@ -46,15 +49,17 @@ public class CurriculumService {
     private final DisciplineRepository disciplineRepository;
     private final ProfessorRepository professorRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final BillingNotifier billingNotifier;
     private final Clock clock;
 
     public CurriculumService(CurriculumRepository curriculumRepository, DisciplineRepository disciplineRepository,
                              ProfessorRepository professorRepository, EnrollmentRepository enrollmentRepository,
-                             Clock clock) {
+                             BillingNotifier billingNotifier, Clock clock) {
         this.curriculumRepository = curriculumRepository;
         this.disciplineRepository = disciplineRepository;
         this.professorRepository = professorRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.billingNotifier = billingNotifier;
         this.clock = clock;
     }
 
@@ -114,6 +119,41 @@ public class CurriculumService {
         }
         curriculum.removeOffering(disciplineId);
         curriculumRepository.save(curriculum);
+    }
+
+    public CloseResultResponse close(String id) {
+        Curriculum curriculum = findCurriculum(id);
+        List<Enrollment> activeEnrollments = enrollmentRepository.findByCurriculumIdAndStatus(id,
+                EnrollmentStatus.ACTIVE);
+        Map<String, Long> activeByDiscipline = activeEnrollments.stream()
+                .collect(Collectors.groupingBy(Enrollment::getDisciplineId, Collectors.counting()));
+        curriculum.closeEnrollment(activeByDiscipline, LocalDate.now(clock), Instant.now(clock));
+        curriculumRepository.save(curriculum);
+        for (Enrollment enrollment : activeEnrollments) {
+            applyResult(enrollment, curriculum);
+        }
+        enrollmentRepository.saveAll(activeEnrollments);
+        List<String> studentIds = activeEnrollments.stream().map(Enrollment::getStudentId).distinct().toList();
+        for (String studentId : studentIds) {
+            billingNotifier.notifyEnrollmentClosed(studentId, curriculum);
+        }
+        return new CloseResultResponse(curriculum.getSemester(), countOfferings(curriculum, OfferingStatus.ACTIVE),
+                countOfferings(curriculum, OfferingStatus.CANCELLED), studentIds.size());
+    }
+
+    private void applyResult(Enrollment enrollment, Curriculum curriculum) {
+        boolean offeringIsActive = curriculum.findOffering(enrollment.getDisciplineId())
+                .map(offering -> offering.getStatus() == OfferingStatus.ACTIVE)
+                .orElse(false);
+        if (offeringIsActive) {
+            enrollment.confirm();
+        } else {
+            enrollment.markDisciplineCancelled();
+        }
+    }
+
+    private long countOfferings(Curriculum curriculum, OfferingStatus status) {
+        return curriculum.getOfferings().stream().filter(offering -> offering.getStatus() == status).count();
     }
 
     private Curriculum findCurriculum(String id) {

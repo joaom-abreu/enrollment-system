@@ -137,4 +137,19 @@ class BillingNotifierTest {
             assertThat(response.disciplineCodes()).containsExactly("ES-201");
         });
     }
+
+    @Test
+    void finalNotificationHasOnlyTheConfirmedDisciplines() {
+        when(enrollmentRepository.findByStudentIdAndCurriculumIdAndStatus("student-1", "c-1", EnrollmentStatus.CONFIRMED))
+                .thenReturn(List.of(active("d-1")));
+        when(disciplineRepository.findAllById(List.of("d-1"))).thenReturn(List.of(
+                withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1")));
+
+        billingNotifier.notifyEnrollmentClosed("student-1", curriculum);
+
+        BillingNotification notification = savedNotification();
+        assertThat(notification.getDisciplineCodes()).containsExactly("ES-201");
+        assertThat(notification.getTotalCredits()).isEqualTo(4);
+        assertThat(notification.getReason()).isEqualTo(BillingReason.ENROLLMENT_CLOSED);
+    }
 }

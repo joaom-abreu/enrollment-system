@@ -23,7 +23,7 @@ public class Offering {
     }
 
     public void confirmOrCancel(long activeEnrollments) {
-        throw new UnsupportedOperationException("Não implementado");
+        status = activeEnrollments >= MIN_STUDENTS ? OfferingStatus.ACTIVE : OfferingStatus.CANCELLED;
     }
 
     public boolean isTaughtBy(String professorId) {

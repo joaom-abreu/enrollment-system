@@ -50,4 +50,31 @@ class EnrollmentTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Esta matrícula não está ativa.");
     }
+
+    @Test
+    void confirmTurnsActiveIntoConfirmed() {
+        Enrollment enrollment = newEnrollment();
+
+        enrollment.confirm();
+
+        assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void markDisciplineCancelledTurnsActiveIntoDisciplineCancelled() {
+        Enrollment enrollment = newEnrollment();
+
+        enrollment.markDisciplineCancelled();
+
+        assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.DISCIPLINE_CANCELLED);
+    }
+
+    @Test
+    void cancelledEnrollmentCannotBeConfirmed() {
+        Enrollment enrollment = newEnrollment();
+        enrollment.cancel(CANCELLED_AT);
+
+        assertThatThrownBy(enrollment::confirm).isInstanceOf(BusinessRuleException.class);
+        assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.CANCELLED);
+    }
 }

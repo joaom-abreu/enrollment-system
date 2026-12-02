@@ -1,5 +1,6 @@
 package dev.joaomario.enrollment.controller;
 
+import dev.joaomario.enrollment.dto.curriculum.CloseResultResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumCreateRequest;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumSummaryResponse;
@@ -60,6 +61,11 @@ public class CurriculumController {
     @ResponseStatus(HttpStatus.CREATED)
     public CurriculumResponse addOffering(@PathVariable String id, @Valid @RequestBody OfferingRequest request) {
         return curriculumService.addOffering(id, request);
+    }
+
+    @PostMapping("/{id}/close")
+    public CloseResultResponse close(@PathVariable String id) {
+        return curriculumService.close(id);
     }
 
     @DeleteMapping("/{id}/offerings/{disciplineId}")

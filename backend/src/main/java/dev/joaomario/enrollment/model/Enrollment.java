@@ -44,19 +44,25 @@ public class Enrollment {
     }
 
     public void cancel(Instant now) {
-        if (!isActive()) {
-            throw new BusinessRuleException(NOT_ACTIVE_MESSAGE);
-        }
+        requireActive();
         status = EnrollmentStatus.CANCELLED;
         cancelledAt = now;
     }
 
     public void confirm() {
-        throw new UnsupportedOperationException("Não implementado");
+        requireActive();
+        status = EnrollmentStatus.CONFIRMED;
     }
 
     public void markDisciplineCancelled() {
-        throw new UnsupportedOperationException("Não implementado");
+        requireActive();
+        status = EnrollmentStatus.DISCIPLINE_CANCELLED;
+    }
+
+    private void requireActive() {
+        if (!isActive()) {
+            throw new BusinessRuleException(NOT_ACTIVE_MESSAGE);
+        }
     }
 
     public String getId() {

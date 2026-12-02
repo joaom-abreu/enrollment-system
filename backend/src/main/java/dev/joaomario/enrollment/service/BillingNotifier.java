@@ -46,21 +46,11 @@ public class BillingNotifier {
     }
 
     public void notifyEnrollmentChanged(String studentId, Curriculum curriculum) {
-        List<Enrollment> activeEnrollments = enrollmentRepository.findByStudentIdAndCurriculumIdAndStatus(studentId,
-                curriculum.getId(), EnrollmentStatus.ACTIVE);
-        List<Discipline> disciplines = disciplineRepository
-                .findAllById(activeEnrollments.stream().map(Enrollment::getDisciplineId).toList()).stream()
-                .sorted(Comparator.comparing(Discipline::getCode))
-                .toList();
-        List<String> disciplineCodes = disciplines.stream().map(Discipline::getCode).toList();
-        int totalCredits = disciplines.stream().mapToInt(Discipline::getCredits).sum();
-        BillingNotification notification = new BillingNotification(studentId, curriculum.getId(),
-                curriculum.getSemester(), disciplineCodes, totalCredits, BillingReason.ENROLLMENT_CHANGED,
-                Instant.now(clock));
-        billingNotificationRepository.save(notification);
-        log.info("Sistema de cobranças notificado: aluno {} no semestre {} com {} créditos ({}).",
-                registrationNumberOf(studentId), curriculum.getSemester(), totalCredits,
-                BillingReason.ENROLLMENT_CHANGED);
+        send(studentId, curriculum, EnrollmentStatus.ACTIVE, BillingReason.ENROLLMENT_CHANGED);
+    }
+
+    public void notifyEnrollmentClosed(String studentId, Curriculum curriculum) {
+        send(studentId, curriculum, EnrollmentStatus.CONFIRMED, BillingReason.ENROLLMENT_CLOSED);
     }
 
     public List<BillingNotificationResponse> listSent() {
@@ -72,6 +62,21 @@ public class BillingNotifier {
         return notifications.stream()
                 .map(notification -> toResponse(notification, students.get(notification.getStudentId())))
                 .toList();
+    }
+
+    private void send(String studentId, Curriculum curriculum, EnrollmentStatus billedStatus, BillingReason reason) {
+        List<Enrollment> billedEnrollments = enrollmentRepository.findByStudentIdAndCurriculumIdAndStatus(studentId,
+                curriculum.getId(), billedStatus);
+        List<Discipline> disciplines = disciplineRepository
+                .findAllById(billedEnrollments.stream().map(Enrollment::getDisciplineId).toList()).stream()
+                .sorted(Comparator.comparing(Discipline::getCode))
+                .toList();
+        List<String> disciplineCodes = disciplines.stream().map(Discipline::getCode).toList();
+        int totalCredits = disciplines.stream().mapToInt(Discipline::getCredits).sum();
+        billingNotificationRepository.save(new BillingNotification(studentId, curriculum.getId(),
+                curriculum.getSemester(), disciplineCodes, totalCredits, reason, Instant.now(clock)));
+        log.info("Sistema de cobranças notificado: aluno {} no semestre {} com {} créditos ({}).",
+                registrationNumberOf(studentId), curriculum.getSemester(), totalCredits, reason);
     }
 
     private String registrationNumberOf(String studentId) {

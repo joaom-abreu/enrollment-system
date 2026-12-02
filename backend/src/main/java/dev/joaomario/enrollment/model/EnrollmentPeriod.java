@@ -9,6 +9,8 @@ public class EnrollmentPeriod {
 
     private static final String INVALID_RANGE_MESSAGE = "A data de início deve ser igual ou anterior à data de fim.";
     private static final String CLOSED_MESSAGE = "O período de matrículas deste semestre já foi encerrado.";
+    private static final String NOT_STARTED_MESSAGE =
+            "O período de matrículas só pode ser encerrado a partir da data de início.";
 
     private LocalDate startDate;
     private LocalDate endDate;
@@ -54,7 +56,13 @@ public class EnrollmentPeriod {
     }
 
     public void close(LocalDate today, Instant now) {
-        throw new UnsupportedOperationException("Não implementado");
+        if (isClosed()) {
+            throw new BusinessRuleException(CLOSED_MESSAGE);
+        }
+        if (today.isBefore(startDate)) {
+            throw new BusinessRuleException(NOT_STARTED_MESSAGE);
+        }
+        closedAt = now;
     }
 
     private static void requireValidRange(LocalDate startDate, LocalDate endDate) {

@@ -102,4 +102,35 @@ class EnrollmentPeriodTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("O período de matrículas deste semestre já foi encerrado.");
     }
+
+    @Test
+    void closeSetsClosedAt() {
+        EnrollmentPeriod period = new EnrollmentPeriod(START, END);
+        Instant now = Instant.parse("2027-02-10T12:00:00Z");
+
+        period.close(START.plusDays(9), now);
+
+        assertThat(period.getClosedAt()).isEqualTo(now);
+        assertThat(period.statusOn(START.plusDays(9))).isEqualTo(PeriodStatus.CLOSED);
+    }
+
+    @Test
+    void closeBeforeTheStartDateIsRejected() {
+        EnrollmentPeriod period = new EnrollmentPeriod(START, END);
+
+        assertThatThrownBy(() -> period.close(START.minusDays(1), Instant.parse("2027-01-31T12:00:00Z")))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O período de matrículas só pode ser encerrado a partir da data de início.");
+        assertThat(period.isClosed()).isFalse();
+    }
+
+    @Test
+    void closingTwiceIsRejected() {
+        EnrollmentPeriod period = new EnrollmentPeriod(START, END);
+        period.close(START, Instant.parse("2027-02-01T12:00:00Z"));
+
+        assertThatThrownBy(() -> period.close(START, Instant.parse("2027-02-02T12:00:00Z")))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O período de matrículas deste semestre já foi encerrado.");
+    }
 }

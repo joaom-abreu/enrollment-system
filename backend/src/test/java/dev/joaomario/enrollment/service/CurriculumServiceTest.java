@@ -1,5 +1,6 @@
 package dev.joaomario.enrollment.service;
 
+import dev.joaomario.enrollment.dto.curriculum.CloseResultResponse;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumCreateRequest;
 import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
 import dev.joaomario.enrollment.dto.curriculum.OfferingRequest;
@@ -8,8 +9,10 @@ import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.Enrollment;
 import dev.joaomario.enrollment.model.EnrollmentPeriod;
 import dev.joaomario.enrollment.model.EnrollmentStatus;
+import dev.joaomario.enrollment.model.EnrollmentType;
 import dev.joaomario.enrollment.model.OfferingStatus;
 import dev.joaomario.enrollment.model.PeriodStatus;
 import dev.joaomario.enrollment.model.Professor;
@@ -37,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,13 +61,16 @@ class CurriculumServiceTest {
     @Mock
     private EnrollmentRepository enrollmentRepository;
 
+    @Mock
+    private BillingNotifier billingNotifier;
+
     private CurriculumService curriculumService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
         curriculumService = new CurriculumService(curriculumRepository, disciplineRepository, professorRepository,
-                enrollmentRepository, fixedClock);
+                enrollmentRepository, billingNotifier, fixedClock);
     }
 
     private static Curriculum curriculum(String id, String semester, LocalDate start, LocalDate end) {
@@ -231,6 +238,63 @@ class CurriculumServiceTest {
                 .isInstanceOf(BusinessRuleException.class);
         assertThatThrownBy(() -> curriculumService.removeOffering("c-1", "d-1"))
                 .isInstanceOf(BusinessRuleException.class);
+        verify(curriculumRepository, never()).save(any());
+    }
+
+    @Test
+    void closeActivatesOfferingWithThreeStudentsAndCancelsOfferingWithTwo() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY.minusDays(5), TODAY.plusDays(5));
+        curriculum.addOffering("d-1", "p-1");
+        curriculum.addOffering("d-2", "p-1");
+        List<Enrollment> enrollments = List.of(
+                new Enrollment("s-1", "c-1", "d-1", EnrollmentType.MANDATORY, NOW),
+                new Enrollment("s-2", "c-1", "d-1", EnrollmentType.MANDATORY, NOW),
+                new Enrollment("s-3", "c-1", "d-1", EnrollmentType.OPTIONAL, NOW),
+                new Enrollment("s-1", "c-1", "d-2", EnrollmentType.MANDATORY, NOW),
+                new Enrollment("s-4", "c-1", "d-2", EnrollmentType.MANDATORY, NOW));
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(enrollmentRepository.findByCurriculumIdAndStatus("c-1", EnrollmentStatus.ACTIVE)).thenReturn(enrollments);
+
+        CloseResultResponse result = curriculumService.close("c-1");
+
+        assertThat(result.activeOfferings()).isEqualTo(1);
+        assertThat(result.cancelledOfferings()).isEqualTo(1);
+        assertThat(result.notifiedStudents()).isEqualTo(4);
+        assertThat(curriculum.findOffering("d-1").orElseThrow().getStatus()).isEqualTo(OfferingStatus.ACTIVE);
+        assertThat(curriculum.findOffering("d-2").orElseThrow().getStatus()).isEqualTo(OfferingStatus.CANCELLED);
+        assertThat(enrollments.subList(0, 3)).allMatch(enrollment -> enrollment.getStatus() == EnrollmentStatus.CONFIRMED);
+        assertThat(enrollments.subList(3, 5))
+                .allMatch(enrollment -> enrollment.getStatus() == EnrollmentStatus.DISCIPLINE_CANCELLED);
+        verify(curriculumRepository).save(curriculum);
+        verify(enrollmentRepository).saveAll(enrollments);
+        for (String studentId : List.of("s-1", "s-2", "s-3", "s-4")) {
+            verify(billingNotifier).notifyEnrollmentClosed(studentId, curriculum);
+        }
+    }
+
+    @Test
+    void closeBeforeTheStartDateIsRejectedWithoutSavingAnything() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY.plusDays(1), TODAY.plusDays(10));
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(enrollmentRepository.findByCurriculumIdAndStatus("c-1", EnrollmentStatus.ACTIVE)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> curriculumService.close("c-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O período de matrículas só pode ser encerrado a partir da data de início.");
+        verify(curriculumRepository, never()).save(any());
+        verifyNoInteractions(billingNotifier);
+    }
+
+    @Test
+    void closingTwiceIsRejected() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY.minusDays(5), TODAY.plusDays(5));
+        ReflectionTestUtils.setField(curriculum.getEnrollmentPeriod(), "closedAt", NOW);
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(enrollmentRepository.findByCurriculumIdAndStatus("c-1", EnrollmentStatus.ACTIVE)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> curriculumService.close("c-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O período de matrículas deste semestre já foi encerrado.");
         verify(curriculumRepository, never()).save(any());
     }
 }
