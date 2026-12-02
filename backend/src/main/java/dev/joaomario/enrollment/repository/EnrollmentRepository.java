@@ -38,4 +38,6 @@ public interface EnrollmentRepository extends MongoRepository<Enrollment, String
                                                          EnrollmentStatus status);
 
     boolean existsByStudentId(String studentId);
+
+    boolean existsByDisciplineId(String disciplineId);
 }

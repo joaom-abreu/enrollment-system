@@ -9,6 +9,7 @@ import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,17 +24,20 @@ public class DisciplineService {
     private static final String COURSE_NOT_FOUND_MESSAGE = "Curso não encontrado.";
     private static final String DUPLICATE_CODE_MESSAGE = "Já existe uma disciplina com este código.";
     private static final String IN_CURRICULUM_MESSAGE = "Não é possível excluir uma disciplina que está em algum currículo.";
+    private static final String HAS_ENROLLMENTS_MESSAGE = "Esta disciplina tem matrículas e não pode ser excluída.";
     private static final String CODE_FIELD = "code";
 
     private final DisciplineRepository disciplineRepository;
     private final CourseRepository courseRepository;
     private final CurriculumRepository curriculumRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     public DisciplineService(DisciplineRepository disciplineRepository, CourseRepository courseRepository,
-                             CurriculumRepository curriculumRepository) {
+                             CurriculumRepository curriculumRepository, EnrollmentRepository enrollmentRepository) {
         this.disciplineRepository = disciplineRepository;
         this.courseRepository = courseRepository;
         this.curriculumRepository = curriculumRepository;
+        this.enrollmentRepository = enrollmentRepository;
     }
 
     public List<DisciplineResponse> list(String courseId) {
@@ -73,6 +77,9 @@ public class DisciplineService {
         Discipline discipline = findDiscipline(id);
         if (curriculumRepository.existsByOfferingsDisciplineId(id)) {
             throw new BusinessRuleException(IN_CURRICULUM_MESSAGE);
+        }
+        if (enrollmentRepository.existsByDisciplineId(id)) {
+            throw new BusinessRuleException(HAS_ENROLLMENTS_MESSAGE);
         }
         disciplineRepository.delete(discipline);
     }

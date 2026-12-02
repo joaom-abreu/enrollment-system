@@ -9,6 +9,7 @@ import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,6 +40,9 @@ class DisciplineServiceTest {
 
     @Mock
     private CurriculumRepository curriculumRepository;
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
 
     @InjectMocks
     private DisciplineService disciplineService;
@@ -111,6 +115,31 @@ class DisciplineServiceTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Não é possível excluir uma disciplina que está em algum currículo.");
         verify(disciplineRepository, never()).delete(any());
+    }
+
+    @Test
+    void rejectsDeletingDisciplineThatHasEnrollmentsInAnyStatus() {
+        Discipline discipline = new Discipline("ES-201", "Programação Modular", 4, "course-1");
+        when(disciplineRepository.findById("d-1")).thenReturn(Optional.of(discipline));
+        when(curriculumRepository.existsByOfferingsDisciplineId("d-1")).thenReturn(false);
+        when(enrollmentRepository.existsByDisciplineId("d-1")).thenReturn(true);
+
+        assertThatThrownBy(() -> disciplineService.delete("d-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Esta disciplina tem matrículas e não pode ser excluída.");
+        verify(disciplineRepository, never()).delete(any());
+    }
+
+    @Test
+    void deletesDisciplineWithoutCurriculumOrEnrollments() {
+        Discipline discipline = new Discipline("ES-201", "Programação Modular", 4, "course-1");
+        when(disciplineRepository.findById("d-1")).thenReturn(Optional.of(discipline));
+        when(curriculumRepository.existsByOfferingsDisciplineId("d-1")).thenReturn(false);
+        when(enrollmentRepository.existsByDisciplineId("d-1")).thenReturn(false);
+
+        disciplineService.delete("d-1");
+
+        verify(disciplineRepository).delete(discipline);
     }
 
     @Test

@@ -102,7 +102,7 @@ Fonte em PlantUML: [`docs/uml/v2/casos-de-uso.puml`](./docs/uml/v2/casos-de-uso.
 | RN11 | Só a secretaria encerra o período, uma única vez e a partir da data de início. Oferta com 3 ou mais matrículas ativas fica ativa e as matrículas dela são confirmadas; as outras são canceladas. Cada aluno que tinha matrícula ativa recebe uma notificação final de cobrança só com as disciplinas confirmadas, mesmo que a lista fique vazia. |
 | RN12 | Depois do encerramento, o semestre fica só para leitura. |
 | RN13 | O professor só vê as próprias ofertas e a lista de alunos delas. A secretaria vê de todas. |
-| RN14 | Não dá para excluir curso com disciplinas ou alunos, disciplina que está em algum currículo, professor com ofertas nem aluno com matrículas. |
+| RN14 | Não dá para excluir curso com disciplinas ou alunos, disciplina que está em algum currículo ou tem matrículas, professor com ofertas nem aluno com matrículas. |
 
 > [!NOTE]
 > As escolhas feitas onde o enunciado deixa margem (como "1ª opção" = obrigatória e "alternativa" = optativa) estão em [Interpretações e Limitações](#-interpretações-e-limitações).
@@ -160,7 +160,7 @@ Fonte em PlantUML: [`docs/uml/v2/casos-de-uso.puml`](./docs/uml/v2/casos-de-uso.
 **Critérios de aceitação**
 - A disciplina tem código único (salvo em maiúsculas, como `ES-201`), nome, créditos e curso.
 - Posso filtrar a lista de disciplinas por curso.
-- Uma disciplina que está em algum currículo não pode ser excluída.
+- Uma disciplina que está em algum currículo ou tem matrículas não pode ser excluída.
 
 **Regras:** RN03, RN14
 
@@ -584,7 +584,7 @@ A documentação completa, com os formatos de entrada e saída, está no Swagger
 
 ```bash
 cd backend
-./mvnw test          # 140 testes do back-end
+./mvnw test          # 142 testes do back-end
 
 cd ../frontend
 npm run lint
