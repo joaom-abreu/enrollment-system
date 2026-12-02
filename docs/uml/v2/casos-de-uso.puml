@@ -1,0 +1,71 @@
+@startuml casos-de-uso
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam usecase {
+  BackgroundColor #F5F7FA
+  BorderColor #4A5568
+}
+
+title Sistema de Matrículas — Diagrama de Casos de Uso (v2)
+
+actor "Usuário" as Usuario
+actor "Aluno" as Aluno
+actor "Professor" as Professor
+actor "Secretaria" as Secretaria
+actor "Sistema de Cobranças" as Cobrancas <<externo>>
+
+Aluno -up-|> Usuario
+Professor -up-|> Usuario
+Secretaria -up-|> Usuario
+
+rectangle "Sistema de Matrículas" {
+  usecase "Fazer login" as UC_Login
+
+  usecase "Gerenciar cursos" as UC_Cursos
+  usecase "Gerenciar disciplinas" as UC_Disciplinas
+  usecase "Gerenciar professores" as UC_Professores
+  usecase "Gerenciar alunos" as UC_Alunos
+  usecase "Gerar currículo do semestre" as UC_Curriculo
+  usecase "Definir período de matrículas" as UC_Periodo
+  usecase "Encerrar período de matrículas" as UC_Encerrar
+  usecase "Consultar cobranças enviadas" as UC_Cobrancas
+
+  usecase "Consultar currículo do semestre" as UC_ConsultarCurriculo
+  usecase "Matricular-se em disciplina" as UC_Matricular
+  usecase "Cancelar matrícula" as UC_Cancelar
+  usecase "Consultar minhas matrículas" as UC_MinhasMatriculas
+
+  usecase "Consultar alunos matriculados" as UC_AlunosMatriculados
+
+  usecase "Notificar sistema de cobranças" as UC_Notificar
+}
+
+Usuario -- UC_Login
+
+Secretaria -- UC_Cursos
+Secretaria -- UC_Disciplinas
+Secretaria -- UC_Professores
+Secretaria -- UC_Alunos
+Secretaria -- UC_Curriculo
+Secretaria -- UC_Periodo
+Secretaria -- UC_Encerrar
+Secretaria -- UC_Cobrancas
+Secretaria -- UC_AlunosMatriculados
+
+Aluno -- UC_ConsultarCurriculo
+Aluno -- UC_Matricular
+Aluno -- UC_Cancelar
+Aluno -- UC_MinhasMatriculas
+
+Professor -- UC_AlunosMatriculados
+
+UC_Matricular ..> UC_Notificar : <<include>>
+UC_Cancelar ..> UC_Notificar : <<include>>
+UC_Encerrar ..> UC_Notificar : <<include>>
+
+UC_Notificar -- Cobrancas
+@enduml

@@ -1,0 +1,191 @@
+@startuml classes
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam nodesep 50
+skinparam ranksep 60
+set separator none
+skinparam class {
+  BackgroundColor #F5F7FA
+  BorderColor #4A5568
+}
+
+title Sistema de Matrículas — Diagrama de Classes (v2)
+
+package dev.joaomario.enrollment.model {
+
+  abstract class User {
+    - id: String
+    - username: String
+    - passwordHash: String
+    - name: String
+    - createdAt: Instant
+    + {abstract} getRole(): Role
+  }
+
+  class Student <<students>> {
+    - registrationNumber: String
+    - courseId: String
+    + getRole(): Role
+  }
+
+  class Professor <<professors>> {
+    + getRole(): Role
+  }
+
+  class Secretary <<secretaries>> {
+    + getRole(): Role
+  }
+
+  class Course <<courses>> {
+    - id: String
+    - name: String
+    - credits: int
+  }
+
+  class Discipline <<disciplines>> {
+    - id: String
+    - code: String
+    - name: String
+    - credits: int
+    - courseId: String
+  }
+
+  class Curriculum <<curricula>> {
+    - id: String
+    - semester: String
+    - enrollmentPeriod: EnrollmentPeriod
+    - offerings: List<Offering>
+    - createdAt: Instant
+    + addOffering(disciplineId: String, professorId: String): void
+    + removeOffering(disciplineId: String): void
+    + findOffering(disciplineId: String): Optional<Offering>
+    + isEnrollmentOpen(today: LocalDate): boolean
+    + isClosed(): boolean
+    + closeEnrollment(activeEnrollmentsByDiscipline: Map<String, Long>, today: LocalDate, now: Instant): void
+  }
+
+  class EnrollmentPeriod {
+    - startDate: LocalDate
+    - endDate: LocalDate
+    - closedAt: Instant
+    + statusOn(today: LocalDate): PeriodStatus
+    + isOpen(today: LocalDate): boolean
+    + isClosed(): boolean
+    + reschedule(startDate: LocalDate, endDate: LocalDate): void
+    + close(today: LocalDate, now: Instant): void
+  }
+
+  class Offering {
+    + {static} MAX_STUDENTS: int = 60
+    + {static} MIN_STUDENTS: int = 3
+    - disciplineId: String
+    - professorId: String
+    - status: OfferingStatus
+    + hasVacancy(activeEnrollments: long): boolean
+    + confirmOrCancel(activeEnrollments: long): void
+    + isTaughtBy(professorId: String): boolean
+  }
+
+  class Enrollment <<enrollments>> {
+    - id: String
+    - studentId: String
+    - curriculumId: String
+    - disciplineId: String
+    - type: EnrollmentType
+    - status: EnrollmentStatus
+    - enrolledAt: Instant
+    - cancelledAt: Instant
+    + isActive(): boolean
+    + belongsTo(studentId: String): boolean
+    + cancel(now: Instant): void
+    + confirm(): void
+    + markDisciplineCancelled(): void
+  }
+
+  class BillingNotification <<billing_notifications>> {
+    - id: String
+    - studentId: String
+    - curriculumId: String
+    - semester: String
+    - disciplineCodes: List<String>
+    - totalCredits: int
+    - reason: BillingReason
+    - sentAt: Instant
+  }
+
+  enum Role {
+    STUDENT
+    PROFESSOR
+    SECRETARY
+  }
+
+  enum PeriodStatus {
+    SCHEDULED
+    OPEN
+    ENDED
+    CLOSED
+  }
+
+  enum OfferingStatus {
+    OPEN
+    ACTIVE
+    CANCELLED
+  }
+
+  enum EnrollmentType {
+    MANDATORY(4)
+    OPTIONAL(2)
+    - maxPerSemester: int
+    + getMaxPerSemester(): int
+  }
+
+  enum EnrollmentStatus {
+    ACTIVE
+    CANCELLED
+    CONFIRMED
+    DISCIPLINE_CANCELLED
+  }
+
+  enum BillingReason {
+    ENROLLMENT_CHANGED
+    ENROLLMENT_CLOSED
+  }
+}
+
+Student -up-|> User
+Professor -up-|> User
+Secretary -up-|> User
+
+Course "1" -- "0..*" Student
+Course "1" -- "0..*" Discipline
+
+Student "1" -- "0..*" Enrollment
+Enrollment "0..*" -- "1" Discipline
+Enrollment "0..*" -- "1" Curriculum
+
+Curriculum "1" *-- "1" EnrollmentPeriod
+Curriculum "1" *-- "0..*" Offering
+
+Offering "0..*" -up- "1" Discipline
+Offering "0..*" -up- "1" Professor
+
+BillingNotification "0..*" -up- "1" Student
+BillingNotification "0..*" -- "1" Curriculum
+
+EnrollmentPeriod -[hidden]down- Role
+Role -[hidden]right- PeriodStatus
+PeriodStatus -[hidden]right- OfferingStatus
+OfferingStatus -[hidden]right- EnrollmentType
+EnrollmentType -[hidden]right- EnrollmentStatus
+EnrollmentStatus -[hidden]right- BillingReason
+
+note as Notes
+  Associações guardadas como id do documento.
+  Omitidos: getters, setters, construtores,
+  constantes de mensagem e métodos privados.
+  Regras de estado lançam BusinessRuleException (409)
+  ou NotFoundException (404), do pacote exception.
+end note
+@enduml
