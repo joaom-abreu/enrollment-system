@@ -1,11 +1,14 @@
 package dev.joaomario.enrollment.config;
 
 import dev.joaomario.enrollment.model.Course;
+import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.EnrollmentPeriod;
 import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.model.Secretary;
 import dev.joaomario.enrollment.model.Student;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import dev.joaomario.enrollment.repository.SecretaryRepository;
@@ -20,7 +23,9 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @EnableConfigurationProperties(SeedProperties.class)
@@ -32,6 +37,8 @@ public class DataSeeder implements ApplicationRunner {
     private static final String SOFTWARE_ENGINEERING = "Engenharia de Software";
     private static final String COMPUTER_SCIENCE = "Ciência da Computação";
     private static final int DEMO_COURSE_CREDITS = 240;
+    private static final int DEMO_PERIOD_DAYS = 14;
+    private static final int LAST_MONTH_OF_FIRST_HALF = 6;
     private static final List<DemoDiscipline> DEMO_DISCIPLINES = List.of(
             new DemoDiscipline("ES-101", "Algoritmos e Estruturas de Dados", 4),
             new DemoDiscipline("ES-102", "Fundamentos de Engenharia de Software", 4),
@@ -60,19 +67,21 @@ public class DataSeeder implements ApplicationRunner {
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final DisciplineRepository disciplineRepository;
+    private final CurriculumRepository curriculumRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final SeedProperties seedProperties;
 
     public DataSeeder(SecretaryRepository secretaryRepository, ProfessorRepository professorRepository,
                       StudentRepository studentRepository, CourseRepository courseRepository,
-                      DisciplineRepository disciplineRepository, PasswordEncoder passwordEncoder, Clock clock,
-                      SeedProperties seedProperties) {
+                      DisciplineRepository disciplineRepository, CurriculumRepository curriculumRepository,
+                      PasswordEncoder passwordEncoder, Clock clock, SeedProperties seedProperties) {
         this.secretaryRepository = secretaryRepository;
         this.professorRepository = professorRepository;
         this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
         this.disciplineRepository = disciplineRepository;
+        this.curriculumRepository = curriculumRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.seedProperties = seedProperties;
@@ -90,6 +99,7 @@ public class DataSeeder implements ApplicationRunner {
             return;
         }
         seedDemoUsers(softwareEngineering);
+        seedDemoCurriculum();
     }
 
     private void seedSecretary() {
@@ -137,6 +147,40 @@ public class DataSeeder implements ApplicationRunner {
                 log.info("Aluno de demonstração criado: {}.", demo.username());
             }
         }
+    }
+
+    private void seedDemoCurriculum() {
+        LocalDate today = LocalDate.now(clock);
+        String semester = nextSemester(today);
+        if (curriculumRepository.existsBySemester(semester)) {
+            return;
+        }
+        List<Professor> professors = DEMO_PROFESSORS.stream()
+                .map(demo -> professorRepository.findByUsername(demo.username()))
+                .flatMap(Optional::stream)
+                .toList();
+        List<Discipline> disciplines = DEMO_DISCIPLINES.stream()
+                .map(demo -> disciplineRepository.findByCode(demo.code()))
+                .flatMap(Optional::stream)
+                .toList();
+        if (professors.isEmpty()) {
+            return;
+        }
+        EnrollmentPeriod period = new EnrollmentPeriod(today, today.plusDays(DEMO_PERIOD_DAYS));
+        Curriculum curriculum = new Curriculum(semester, period, Instant.now(clock));
+        for (int index = 0; index < disciplines.size(); index++) {
+            Professor professor = professors.get(index % professors.size());
+            curriculum.addOffering(disciplines.get(index).getId(), professor.getId());
+        }
+        curriculumRepository.save(curriculum);
+        log.info("Currículo de demonstração criado: {}, com {} ofertas.", semester, disciplines.size());
+    }
+
+    private static String nextSemester(LocalDate today) {
+        if (today.getMonthValue() <= LAST_MONTH_OF_FIRST_HALF) {
+            return today.getYear() + "/2";
+        }
+        return (today.getYear() + 1) + "/1";
     }
 
     private record DemoDiscipline(String code, String name, int credits) {

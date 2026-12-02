@@ -1,9 +1,14 @@
 package dev.joaomario.enrollment.model;
 
+import dev.joaomario.enrollment.exception.BusinessRuleException;
+
 import java.time.Instant;
 import java.time.LocalDate;
 
 public class EnrollmentPeriod {
+
+    private static final String INVALID_RANGE_MESSAGE = "A data de início deve ser igual ou anterior à data de fim.";
+    private static final String CLOSED_MESSAGE = "O período de matrículas deste semestre já foi encerrado.";
 
     private LocalDate startDate;
     private LocalDate endDate;
@@ -13,28 +18,49 @@ public class EnrollmentPeriod {
     }
 
     public EnrollmentPeriod(LocalDate startDate, LocalDate endDate) {
+        requireValidRange(startDate, endDate);
         this.startDate = startDate;
         this.endDate = endDate;
     }
 
     public PeriodStatus statusOn(LocalDate today) {
-        throw new UnsupportedOperationException("Não implementado");
+        if (isClosed()) {
+            return PeriodStatus.CLOSED;
+        }
+        if (today.isBefore(startDate)) {
+            return PeriodStatus.SCHEDULED;
+        }
+        if (today.isAfter(endDate)) {
+            return PeriodStatus.ENDED;
+        }
+        return PeriodStatus.OPEN;
     }
 
     public boolean isOpen(LocalDate today) {
-        throw new UnsupportedOperationException("Não implementado");
+        return statusOn(today) == PeriodStatus.OPEN;
     }
 
     public boolean isClosed() {
-        throw new UnsupportedOperationException("Não implementado");
+        return closedAt != null;
     }
 
     public void reschedule(LocalDate startDate, LocalDate endDate) {
-        throw new UnsupportedOperationException("Não implementado");
+        if (isClosed()) {
+            throw new BusinessRuleException(CLOSED_MESSAGE);
+        }
+        requireValidRange(startDate, endDate);
+        this.startDate = startDate;
+        this.endDate = endDate;
     }
 
     public void close(LocalDate today, Instant now) {
         throw new UnsupportedOperationException("Não implementado");
+    }
+
+    private static void requireValidRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate.isAfter(endDate)) {
+            throw new BusinessRuleException(INVALID_RANGE_MESSAGE);
+        }
     }
 
     public LocalDate getStartDate() {

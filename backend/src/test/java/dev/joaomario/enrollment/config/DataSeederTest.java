@@ -1,12 +1,14 @@
 package dev.joaomario.enrollment.config;
 
 import dev.joaomario.enrollment.model.Course;
+import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.model.Role;
 import dev.joaomario.enrollment.model.Secretary;
 import dev.joaomario.enrollment.model.Student;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import dev.joaomario.enrollment.repository.SecretaryRepository;
@@ -17,9 +19,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Optional;
 
@@ -53,12 +57,20 @@ class DataSeederTest {
     private DisciplineRepository disciplineRepository;
 
     @Mock
+    private CurriculumRepository curriculumRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     private DataSeeder seeder(boolean demoData, String demoPassword) {
         SeedProperties properties = new SeedProperties("senha-inicial", demoData, demoPassword);
         return new DataSeeder(secretaryRepository, professorRepository, studentRepository, courseRepository,
-                disciplineRepository, passwordEncoder, FIXED_CLOCK, properties);
+                disciplineRepository, curriculumRepository, passwordEncoder, FIXED_CLOCK, properties);
+    }
+
+    private static <T> T withId(T document, String id) {
+        ReflectionTestUtils.setField(document, "id", id);
+        return document;
     }
 
     private void demoDataDoesNotExistYet() {
@@ -130,6 +142,30 @@ class DataSeederTest {
     }
 
     @Test
+    void withDemoFlagCreatesNextSemesterCurriculumWithOpenPeriodAndEightOfferings() {
+        demoDataDoesNotExistYet();
+        when(professorRepository.existsByUsername(anyString())).thenReturn(true);
+        when(studentRepository.existsByUsername(anyString())).thenReturn(true);
+        when(curriculumRepository.existsBySemester("2027/2")).thenReturn(false);
+        when(professorRepository.findByUsername(anyString())).thenAnswer(invocation -> Optional.of(
+                withId(new Professor(invocation.getArgument(0), "hash", "Professor", NOW), invocation.getArgument(0))));
+        when(disciplineRepository.findByCode(anyString())).thenAnswer(invocation -> Optional.of(
+                withId(new Discipline(invocation.getArgument(0), "Disciplina", 4, "course-1"), invocation.getArgument(0))));
+
+        seeder(true, "senha-demo").run(null);
+
+        ArgumentCaptor<Curriculum> saved = ArgumentCaptor.forClass(Curriculum.class);
+        verify(curriculumRepository).save(saved.capture());
+        Curriculum curriculum = saved.getValue();
+        assertThat(curriculum.getSemester()).isEqualTo("2027/2");
+        assertThat(curriculum.getEnrollmentPeriod().getStartDate()).isEqualTo(LocalDate.of(2027, 2, 3));
+        assertThat(curriculum.getEnrollmentPeriod().getEndDate()).isEqualTo(LocalDate.of(2027, 2, 17));
+        assertThat(curriculum.getOfferings()).hasSize(8);
+        assertThat(curriculum.getOfferings()).extracting(offering -> offering.getProfessorId())
+                .containsOnly("prof.ana", "prof.bruno", "prof.carla");
+    }
+
+    @Test
     void withDemoFlagButNoDemoPasswordSkipsProfessorsAndStudents() {
         demoDataDoesNotExistYet();
 
@@ -146,9 +182,11 @@ class DataSeederTest {
         when(disciplineRepository.existsByCode(anyString())).thenReturn(true);
         when(professorRepository.existsByUsername(anyString())).thenReturn(true);
         when(studentRepository.existsByUsername(anyString())).thenReturn(true);
+        when(curriculumRepository.existsBySemester(anyString())).thenReturn(true);
 
         seeder(true, "senha-demo").run(null);
 
+        verify(curriculumRepository, never()).save(any());
         verify(courseRepository, never()).save(any());
         verify(disciplineRepository, never()).save(any());
         verify(professorRepository, never()).save(any());

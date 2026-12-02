@@ -7,6 +7,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import org.springframework.stereotype.Service;
 
@@ -21,14 +22,18 @@ public class DisciplineService {
     private static final String NOT_FOUND_MESSAGE = "Disciplina não encontrada.";
     private static final String COURSE_NOT_FOUND_MESSAGE = "Curso não encontrado.";
     private static final String DUPLICATE_CODE_MESSAGE = "Já existe uma disciplina com este código.";
+    private static final String IN_CURRICULUM_MESSAGE = "Não é possível excluir uma disciplina que está em algum currículo.";
     private static final String CODE_FIELD = "code";
 
     private final DisciplineRepository disciplineRepository;
     private final CourseRepository courseRepository;
+    private final CurriculumRepository curriculumRepository;
 
-    public DisciplineService(DisciplineRepository disciplineRepository, CourseRepository courseRepository) {
+    public DisciplineService(DisciplineRepository disciplineRepository, CourseRepository courseRepository,
+                             CurriculumRepository curriculumRepository) {
         this.disciplineRepository = disciplineRepository;
         this.courseRepository = courseRepository;
+        this.curriculumRepository = curriculumRepository;
     }
 
     public List<DisciplineResponse> list(String courseId) {
@@ -65,7 +70,11 @@ public class DisciplineService {
     }
 
     public void delete(String id) {
-        disciplineRepository.delete(findDiscipline(id));
+        Discipline discipline = findDiscipline(id);
+        if (curriculumRepository.existsByOfferingsDisciplineId(id)) {
+            throw new BusinessRuleException(IN_CURRICULUM_MESSAGE);
+        }
+        disciplineRepository.delete(discipline);
     }
 
     private Discipline findDiscipline(String id) {

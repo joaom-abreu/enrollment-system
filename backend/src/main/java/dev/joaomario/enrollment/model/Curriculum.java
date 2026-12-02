@@ -1,5 +1,7 @@
 package dev.joaomario.enrollment.model;
 
+import dev.joaomario.enrollment.exception.BusinessRuleException;
+import dev.joaomario.enrollment.exception.NotFoundException;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -13,6 +15,10 @@ import java.util.Optional;
 
 @Document("curricula")
 public class Curriculum {
+
+    private static final String CLOSED_MESSAGE = "O currículo deste semestre já foi encerrado.";
+    private static final String DUPLICATE_OFFERING_MESSAGE = "Esta disciplina já está ofertada neste semestre.";
+    private static final String OFFERING_NOT_FOUND_MESSAGE = "Esta disciplina não está ofertada neste semestre.";
 
     @Id
     private String id;
@@ -34,27 +40,42 @@ public class Curriculum {
     }
 
     public void addOffering(String disciplineId, String professorId) {
-        throw new UnsupportedOperationException("Não implementado");
+        requireNotClosed();
+        if (findOffering(disciplineId).isPresent()) {
+            throw new BusinessRuleException(DUPLICATE_OFFERING_MESSAGE);
+        }
+        offerings.add(new Offering(disciplineId, professorId));
     }
 
     public void removeOffering(String disciplineId) {
-        throw new UnsupportedOperationException("Não implementado");
+        requireNotClosed();
+        Offering offering = findOffering(disciplineId)
+                .orElseThrow(() -> new NotFoundException(OFFERING_NOT_FOUND_MESSAGE));
+        offerings.remove(offering);
     }
 
     public Optional<Offering> findOffering(String disciplineId) {
-        throw new UnsupportedOperationException("Não implementado");
+        return offerings.stream()
+                .filter(offering -> offering.getDisciplineId().equals(disciplineId))
+                .findFirst();
     }
 
     public boolean isEnrollmentOpen(LocalDate today) {
-        throw new UnsupportedOperationException("Não implementado");
+        return enrollmentPeriod.isOpen(today);
     }
 
     public boolean isClosed() {
-        throw new UnsupportedOperationException("Não implementado");
+        return enrollmentPeriod.isClosed();
     }
 
     public void closeEnrollment(Map<String, Long> activeEnrollmentsByDiscipline, LocalDate today, Instant now) {
         throw new UnsupportedOperationException("Não implementado");
+    }
+
+    private void requireNotClosed() {
+        if (isClosed()) {
+            throw new BusinessRuleException(CLOSED_MESSAGE);
+        }
     }
 
     public String getId() {

@@ -7,6 +7,7 @@ import dev.joaomario.enrollment.dto.professor.ProfessorUpdateRequest;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Professor;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,9 @@ class ProfessorServiceTest {
     private ProfessorRepository professorRepository;
 
     @Mock
+    private CurriculumRepository curriculumRepository;
+
+    @Mock
     private UserService userService;
 
     @Mock
@@ -49,7 +53,8 @@ class ProfessorServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
-        professorService = new ProfessorService(professorRepository, userService, passwordEncoder, fixedClock);
+        professorService = new ProfessorService(professorRepository, curriculumRepository, userService,
+                passwordEncoder, fixedClock);
     }
 
     @Test
@@ -89,6 +94,18 @@ class ProfessorServiceTest {
         assertThat(professor.getPasswordHash()).isEqualTo("hash-antigo");
         assertThat(professor.getName()).isEqualTo("Ana Ribeiro");
         verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void rejectsDeletingProfessorWithOfferings() {
+        Professor professor = new Professor("prof.ana", "hash", "Ana", NOW);
+        when(professorRepository.findById("professor-1")).thenReturn(Optional.of(professor));
+        when(curriculumRepository.existsByOfferingsProfessorId("professor-1")).thenReturn(true);
+
+        assertThatThrownBy(() -> professorService.delete("professor-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Não é possível excluir um professor com ofertas em algum currículo.");
+        verify(professorRepository, never()).delete(any());
     }
 
     @Test

@@ -7,6 +7,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,9 @@ class DisciplineServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private CurriculumRepository curriculumRepository;
 
     @InjectMocks
     private DisciplineService disciplineService;
@@ -95,6 +99,18 @@ class DisciplineServiceTest {
 
         assertThat(response).extracting(DisciplineResponse::code, DisciplineResponse::courseName)
                 .containsExactly(tuple("ES-201", "Engenharia de Software"));
+    }
+
+    @Test
+    void rejectsDeletingDisciplineThatIsInACurriculum() {
+        Discipline discipline = new Discipline("ES-201", "Programação Modular", 4, "course-1");
+        when(disciplineRepository.findById("d-1")).thenReturn(Optional.of(discipline));
+        when(curriculumRepository.existsByOfferingsDisciplineId("d-1")).thenReturn(true);
+
+        assertThatThrownBy(() -> disciplineService.delete("d-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Não é possível excluir uma disciplina que está em algum currículo.");
+        verify(disciplineRepository, never()).delete(any());
     }
 
     @Test

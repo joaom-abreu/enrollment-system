@@ -6,6 +6,7 @@ import dev.joaomario.enrollment.dto.professor.ProfessorUpdateRequest;
 import dev.joaomario.enrollment.exception.BusinessRuleException;
 import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Professor;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,16 +20,19 @@ public class ProfessorService {
 
     private static final String NOT_FOUND_MESSAGE = "Professor não encontrado.";
     private static final String USERNAME_TAKEN_MESSAGE = "Este nome de usuário já está em uso.";
+    private static final String HAS_OFFERINGS_MESSAGE = "Não é possível excluir um professor com ofertas em algum currículo.";
     private static final String USERNAME_FIELD = "username";
 
     private final ProfessorRepository professorRepository;
+    private final CurriculumRepository curriculumRepository;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
-    public ProfessorService(ProfessorRepository professorRepository, UserService userService,
-                            PasswordEncoder passwordEncoder, Clock clock) {
+    public ProfessorService(ProfessorRepository professorRepository, CurriculumRepository curriculumRepository,
+                            UserService userService, PasswordEncoder passwordEncoder, Clock clock) {
         this.professorRepository = professorRepository;
+        this.curriculumRepository = curriculumRepository;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -59,7 +63,11 @@ public class ProfessorService {
     }
 
     public void delete(String id) {
-        professorRepository.delete(findProfessor(id));
+        Professor professor = findProfessor(id);
+        if (curriculumRepository.existsByOfferingsProfessorId(id)) {
+            throw new BusinessRuleException(HAS_OFFERINGS_MESSAGE);
+        }
+        professorRepository.delete(professor);
     }
 
     private Professor findProfessor(String id) {

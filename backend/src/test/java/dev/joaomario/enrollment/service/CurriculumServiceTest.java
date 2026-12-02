@@ -1,0 +1,198 @@
+package dev.joaomario.enrollment.service;
+
+import dev.joaomario.enrollment.dto.curriculum.CurriculumCreateRequest;
+import dev.joaomario.enrollment.dto.curriculum.CurriculumResponse;
+import dev.joaomario.enrollment.dto.curriculum.OfferingRequest;
+import dev.joaomario.enrollment.dto.curriculum.PeriodRequest;
+import dev.joaomario.enrollment.exception.BusinessRuleException;
+import dev.joaomario.enrollment.exception.NotFoundException;
+import dev.joaomario.enrollment.model.Curriculum;
+import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.EnrollmentPeriod;
+import dev.joaomario.enrollment.model.OfferingStatus;
+import dev.joaomario.enrollment.model.PeriodStatus;
+import dev.joaomario.enrollment.model.Professor;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
+import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.ProfessorRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CurriculumServiceTest {
+
+    private static final Instant NOW = Instant.parse("2027-02-03T13:30:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2027, 2, 3);
+
+    @Mock
+    private CurriculumRepository curriculumRepository;
+
+    @Mock
+    private DisciplineRepository disciplineRepository;
+
+    @Mock
+    private ProfessorRepository professorRepository;
+
+    private CurriculumService curriculumService;
+
+    @BeforeEach
+    void setUp() {
+        Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
+        curriculumService = new CurriculumService(curriculumRepository, disciplineRepository, professorRepository,
+                fixedClock);
+    }
+
+    private static Curriculum curriculum(String id, String semester, LocalDate start, LocalDate end) {
+        Curriculum curriculum = new Curriculum(semester, new EnrollmentPeriod(start, end), NOW);
+        ReflectionTestUtils.setField(curriculum, "id", id);
+        return curriculum;
+    }
+
+    private static <T> T withId(T document, String id) {
+        ReflectionTestUtils.setField(document, "id", id);
+        return document;
+    }
+
+    @Test
+    void createsCurriculumWithItsPeriod() {
+        when(curriculumRepository.existsBySemester("2027/1")).thenReturn(false);
+        when(curriculumRepository.save(any(Curriculum.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CurriculumResponse response = curriculumService.create(
+                new CurriculumCreateRequest("2027/1", TODAY, TODAY.plusDays(14)));
+
+        assertThat(response.semester()).isEqualTo("2027/1");
+        assertThat(response.period().status()).isEqualTo(PeriodStatus.OPEN);
+        assertThat(response.offerings()).isEmpty();
+    }
+
+    @Test
+    void rejectsDuplicateSemesterWithFieldError() {
+        when(curriculumRepository.existsBySemester("2027/1")).thenReturn(true);
+
+        assertThatThrownBy(() -> curriculumService.create(new CurriculumCreateRequest("2027/1", TODAY, TODAY)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Já existe um currículo para este semestre.")
+                .extracting("field").isEqualTo("semester");
+        verify(curriculumRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsPeriodWithStartAfterEnd() {
+        when(curriculumRepository.existsBySemester("2027/1")).thenReturn(false);
+
+        assertThatThrownBy(() -> curriculumService.create(
+                new CurriculumCreateRequest("2027/1", TODAY.plusDays(1), TODAY)))
+                .isInstanceOf(BusinessRuleException.class);
+        verify(curriculumRepository, never()).save(any());
+    }
+
+    @Test
+    void currentPrefersTheCurriculumWithOpenPeriodToday() {
+        Curriculum newer = curriculum("c-2", "2027/2", TODAY.plusMonths(5), TODAY.plusMonths(6));
+        Curriculum open = curriculum("c-1", "2027/1", TODAY.minusDays(2), TODAY.plusDays(10));
+        when(curriculumRepository.findAllByOrderBySemesterDesc()).thenReturn(List.of(newer, open));
+
+        assertThat(curriculumService.getCurrent().id()).isEqualTo("c-1");
+    }
+
+    @Test
+    void currentFallsBackToTheNewestSemester() {
+        Curriculum newer = curriculum("c-2", "2027/2", TODAY.plusMonths(5), TODAY.plusMonths(6));
+        Curriculum older = curriculum("c-1", "2026/2", TODAY.minusMonths(6), TODAY.minusMonths(5));
+        when(curriculumRepository.findAllByOrderBySemesterDesc()).thenReturn(List.of(newer, older));
+
+        assertThat(curriculumService.getCurrent().id()).isEqualTo("c-2");
+    }
+
+    @Test
+    void currentThrowsNotFoundWhenThereIsNoCurriculum() {
+        when(curriculumRepository.findAllByOrderBySemesterDesc()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> curriculumService.getCurrent())
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Nenhum currículo cadastrado.");
+    }
+
+    @Test
+    void addOfferingReturnsOfferingWithDisciplineAndProfessorNames() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
+        Discipline discipline = withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1");
+        Professor professor = withId(new Professor("prof.ana", "hash", "Ana Ribeiro", NOW), "p-1");
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(disciplineRepository.findById("d-1")).thenReturn(Optional.of(discipline));
+        when(professorRepository.findById("p-1")).thenReturn(Optional.of(professor));
+        when(curriculumRepository.save(curriculum)).thenReturn(curriculum);
+        when(disciplineRepository.findAllById(anyList())).thenReturn(List.of(discipline));
+        when(professorRepository.findAllById(anyList())).thenReturn(List.of(professor));
+
+        CurriculumResponse response = curriculumService.addOffering("c-1", new OfferingRequest("d-1", "p-1"));
+
+        assertThat(response.offerings()).singleElement().satisfies(offering -> {
+            assertThat(offering.code()).isEqualTo("ES-201");
+            assertThat(offering.professorName()).isEqualTo("Ana Ribeiro");
+            assertThat(offering.status()).isEqualTo(OfferingStatus.OPEN);
+            assertThat(offering.activeEnrollments()).isZero();
+            assertThat(offering.vacancies()).isEqualTo(60);
+        });
+    }
+
+    @Test
+    void addOfferingRejectsTheSameDisciplineTwice() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
+        curriculum.addOffering("d-1", "p-1");
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(disciplineRepository.findById("d-1"))
+                .thenReturn(Optional.of(withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1")));
+        when(professorRepository.findById("p-2"))
+                .thenReturn(Optional.of(withId(new Professor("prof.bruno", "hash", "Bruno", NOW), "p-2")));
+
+        assertThatThrownBy(() -> curriculumService.addOffering("c-1", new OfferingRequest("d-1", "p-2")))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Esta disciplina já está ofertada neste semestre.");
+        verify(curriculumRepository, never()).save(any());
+    }
+
+    @Test
+    void addOfferingRejectsUnknownDiscipline() {
+        when(curriculumRepository.findById("c-1"))
+                .thenReturn(Optional.of(curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14))));
+        when(disciplineRepository.findById("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> curriculumService.addOffering("c-1", new OfferingRequest("missing", "p-1")))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Disciplina não encontrada.");
+    }
+
+    @Test
+    void changingAClosedCurriculumIsRejected() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY.minusDays(10), TODAY.minusDays(1));
+        ReflectionTestUtils.setField(curriculum.getEnrollmentPeriod(), "closedAt", NOW);
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+
+        assertThatThrownBy(() -> curriculumService.reschedule("c-1", new PeriodRequest(TODAY, TODAY.plusDays(5))))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> curriculumService.removeOffering("c-1", "d-1"))
+                .isInstanceOf(BusinessRuleException.class);
+        verify(curriculumRepository, never()).save(any());
+    }
+}
