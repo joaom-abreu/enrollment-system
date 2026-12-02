@@ -33,9 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,13 +61,16 @@ class EnrollmentServiceTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private BillingNotifier billingNotifier;
+
     private final Student maria = withId(new Student("aluno.maria", "hash", "Maria", NOW, "2027001", "course-1"),
             "student-1");
     private final Discipline modular = withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1");
 
     private EnrollmentService serviceOn(Instant now) {
         return new EnrollmentService(enrollmentRepository, curriculumRepository, disciplineRepository,
-                currentUserProvider, Clock.fixed(now, ZONE));
+                currentUserProvider, billingNotifier, Clock.fixed(now, ZONE));
     }
 
     private static <T> T withId(T document, String id) {
@@ -107,6 +113,8 @@ class EnrollmentServiceTest {
         assertThat(response.enrolledAt()).isEqualTo(NOW);
         verify(enrollmentRepository).save(argThat(enrollment ->
                 enrollment.getStudentId().equals("student-1")));
+        verify(billingNotifier).notifyEnrollmentChanged(eq("student-1"), argThat(curriculum ->
+                curriculum.getId().equals("c-1")));
     }
 
     @Test
@@ -183,6 +191,7 @@ class EnrollmentServiceTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Inscrições encerradas: a disciplina atingiu 60 alunos.");
         verify(enrollmentRepository, never()).save(any());
+        verifyNoInteractions(billingNotifier);
     }
 
     @Test
@@ -203,6 +212,7 @@ class EnrollmentServiceTest {
                 .hasMessage("Você só pode cancelar as suas matrículas.");
         assertThat(pedros.isActive()).isTrue();
         verify(enrollmentRepository, never()).save(any());
+        verifyNoInteractions(billingNotifier);
     }
 
     @Test
@@ -233,5 +243,6 @@ class EnrollmentServiceTest {
         assertThat(cancelled.status()).isEqualTo(EnrollmentStatus.CANCELLED);
         assertThat(cancelled.cancelledAt()).isEqualTo(NOW);
         assertThat(enrolledAgain.status()).isEqualTo(EnrollmentStatus.ACTIVE);
+        verify(billingNotifier, times(2)).notifyEnrollmentChanged(eq("student-1"), any(Curriculum.class));
     }
 }

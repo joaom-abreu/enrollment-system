@@ -46,15 +46,17 @@ public class EnrollmentService {
     private final CurriculumRepository curriculumRepository;
     private final DisciplineRepository disciplineRepository;
     private final CurrentUserProvider currentUserProvider;
+    private final BillingNotifier billingNotifier;
     private final Clock clock;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository, CurriculumRepository curriculumRepository,
                              DisciplineRepository disciplineRepository, CurrentUserProvider currentUserProvider,
-                             Clock clock) {
+                             BillingNotifier billingNotifier, Clock clock) {
         this.enrollmentRepository = enrollmentRepository;
         this.curriculumRepository = curriculumRepository;
         this.disciplineRepository = disciplineRepository;
         this.currentUserProvider = currentUserProvider;
+        this.billingNotifier = billingNotifier;
         this.clock = clock;
     }
 
@@ -67,10 +69,10 @@ public class EnrollmentService {
         requireNotEnrolledYet(studentId, curriculum.getId(), offering.getDisciplineId());
         requireBelowTypeLimit(studentId, curriculum.getId(), request.type());
         requireVacancy(curriculum.getId(), offering);
-        Enrollment enrollment = new Enrollment(studentId, curriculum.getId(), offering.getDisciplineId(),
-                request.type(), Instant.now(clock));
-        return toResponse(enrollmentRepository.save(enrollment), curriculum,
-                findDiscipline(offering.getDisciplineId()));
+        Enrollment enrollment = enrollmentRepository.save(new Enrollment(studentId, curriculum.getId(),
+                offering.getDisciplineId(), request.type(), Instant.now(clock)));
+        billingNotifier.notifyEnrollmentChanged(studentId, curriculum);
+        return toResponse(enrollment, curriculum, findDiscipline(offering.getDisciplineId()));
     }
 
     public List<EnrollmentResponse> listMine(String curriculumId) {
@@ -102,8 +104,9 @@ public class EnrollmentService {
         Curriculum curriculum = findCurriculum(enrollment.getCurriculumId());
         requireOpenPeriod(curriculum);
         enrollment.cancel(Instant.now(clock));
-        return toResponse(enrollmentRepository.save(enrollment), curriculum,
-                findDiscipline(enrollment.getDisciplineId()));
+        Enrollment cancelled = enrollmentRepository.save(enrollment);
+        billingNotifier.notifyEnrollmentChanged(studentId, curriculum);
+        return toResponse(cancelled, curriculum, findDiscipline(enrollment.getDisciplineId()));
     }
 
     private void requireOpenPeriod(Curriculum curriculum) {
