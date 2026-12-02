@@ -1,0 +1,77 @@
+@startuml pacotes
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam packageStyle folder
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam folder {
+  BackgroundColor #FFFFFF
+  BorderColor #4A5568
+}
+skinparam package {
+  BackgroundColor #F5F7FA
+  BorderColor #4A5568
+}
+
+title Sistema de Matrículas — Diagrama de Pacotes (v1)
+
+package "frontend (React + Vite)" as frontend {
+  folder "pages" as fePages
+  folder "components" as feComponents
+  folder "hooks" as feHooks
+  folder "contexts" as feContexts
+  folder "services" as feServices
+  folder "config" as feConfig
+  folder "constants" as feConstants
+  folder "utils" as feUtils
+  folder "styles" as feStyles
+}
+
+package "backend (Spring Boot)" as backend {
+  folder "controller" as beController
+  folder "service" as beService
+  folder "repository" as beRepository
+  folder "model" as beModel
+  folder "dto" as beDto
+  folder "security" as beSecurity
+  folder "config" as beConfig
+  folder "exception" as beException
+}
+
+database "MongoDB Atlas" as atlas
+rectangle "Sistema de Cobranças\n(simulado)" <<externo>> as billing
+
+fePages ..> feComponents
+fePages ..> feHooks
+fePages ..> feServices
+fePages ..> feConstants
+fePages ..> feUtils
+fePages ..> feStyles
+feComponents ..> feHooks
+feComponents ..> feConstants
+feComponents ..> feStyles
+feHooks ..> feContexts
+feContexts ..> feServices
+feServices ..> feConfig
+
+feServices --> beController : HTTP/JSON\n(token JWT)
+
+beController ..> beService
+beController ..> beDto
+beService ..> beRepository
+beService ..> beModel
+beService ..> beDto
+beService ..> beException
+beService ..> beSecurity
+beSecurity ..> beService
+beSecurity ..> beException
+beRepository ..> beModel
+beDto ..> beModel
+beConfig ..> beRepository
+beConfig ..> beModel
+
+beRepository --> atlas : MongoDB driver
+beService --> billing : notificação
+@enduml

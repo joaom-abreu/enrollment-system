@@ -338,6 +338,29 @@ Tecnologias previstas para o projeto:
 
 ## 🏗 Arquitetura
 
+O sistema segue a arquitetura **MVC em camadas**, dividida em dois projetos no mesmo repositório: o front-end em React (a **View**) e o back-end em Spring Boot, que expõe uma API REST. Os dois conversam por HTTP com JSON, e só o back-end acessa o MongoDB Atlas.
+
+### Diagrama de Pacotes
+
+<img src="./docs/uml/v1/pacotes.png" alt="Diagrama de pacotes v1" width="800px">
+
+Fonte em PlantUML: [`docs/uml/v1/pacotes.puml`](./docs/uml/v1/pacotes.puml).
+
+**Back-end** (as dependências apontam do controller para o model):
+
+| Camada | Pacotes | Papel |
+| --- | --- | --- |
+| Controller | `controller` | Recebe as requisições HTTP, valida os DTOs de entrada, chama um service e devolve um DTO. Não acessa o banco. |
+| Service | `service` | Regras de negócio, checagem de perfil e de dono e conversão de documento para DTO. |
+| Model | `model`, `repository` | Documentos do MongoDB, com as regras de estado nos próprios métodos, e os repositórios que leem e gravam no banco. |
+| Apoio | `dto`, `security`, `config`, `exception` | Objetos de entrada e saída da API, login com JWT, configurações (CORS, relógio, carga inicial) e o tratamento de erros. |
+
+**Front-end** (a View): as páginas (`pages`) usam componentes reutilizáveis (`components`) e nunca chamam a API direto: todas as requisições passam por `services`, que lê o endereço da API em `config`. A sessão do usuário fica em `contexts` e é lida pelos `hooks`.
+
+O **Sistema de Cobranças** é externo e simulado: cada notificação é gravada no banco e escrita no log do back-end.
+
+O histórico das versões dos diagramas e a ligação entre casos de uso e histórias estão em [`docs/uml/README.md`](./docs/uml/README.md).
+
 ### Diagrama de Classes
 
 <img src="./docs/uml/v1/classes.png" alt="Diagrama de classes v1" width="800px">
