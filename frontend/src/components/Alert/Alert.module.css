@@ -1,0 +1,24 @@
+.alert {
+  margin-bottom: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: color-mix(in srgb, var(--alert-color) 10%, var(--color-surface));
+  border: var(--border-width) solid var(--color-border);
+  border-left: var(--border-width-thick) solid var(--alert-color);
+  border-radius: var(--radius-sm);
+}
+
+.error {
+  --alert-color: var(--color-danger);
+}
+
+.success {
+  --alert-color: var(--color-success);
+}
+
+.warning {
+  --alert-color: var(--color-warning);
+}
+
+.info {
+  --alert-color: var(--color-info);
+}

@@ -1,0 +1,59 @@
+:root {
+  --neutral-0: #ffffff;
+  --neutral-50: #f5f7fa;
+  --neutral-100: #eaeef3;
+  --neutral-200: #d9dfe7;
+  --neutral-500: #6b7685;
+  --neutral-600: #556070;
+  --neutral-900: #1a2433;
+
+  --blue-50: #eef4fa;
+  --blue-600: #1f6fb2;
+  --blue-700: #1f4e79;
+  --amber-400: #f2b134;
+  --amber-800: #8a5a00;
+  --green-700: #2b7a4b;
+  --red-700: #b3261e;
+
+  --color-background: var(--neutral-50);
+  --color-surface: var(--neutral-0);
+  --color-surface-muted: var(--neutral-100);
+  --color-text: var(--neutral-900);
+  --color-text-secondary: var(--neutral-600);
+  --color-border: var(--neutral-200);
+  --color-border-strong: var(--neutral-500);
+  --color-primary: var(--blue-700);
+  --color-primary-soft: var(--blue-50);
+  --color-on-primary: var(--neutral-0);
+  --color-accent: var(--amber-400);
+  --color-success: var(--green-700);
+  --color-warning: var(--amber-800);
+  --color-danger: var(--red-700);
+  --color-info: var(--blue-600);
+
+  --shadow-sm: 0 1px 3px rgba(26, 36, 51, 0.08);
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-full: 999px;
+
+  --border-width: 1px;
+  --border-width-focus: 2px;
+  --border-width-thick: 4px;
+
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --line-height: 1.5;
+
+  --logo-size: 32px;
+  --content-max-width: 1120px;
+}
