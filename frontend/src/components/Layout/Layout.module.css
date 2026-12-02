@@ -7,13 +7,19 @@
 
 .headerContent {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-md);
+}
+
+.topBar {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm) var(--space-lg);
-  max-width: var(--content-max-width);
-  margin: 0 auto;
-  padding: var(--space-md);
 }
 
 .brand {
@@ -52,4 +58,26 @@
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-lg) var(--space-md);
+}
+
+.userArea {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.userInfo {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--line-height-tight);
+  text-align: right;
+}
+
+.userName {
+  font-weight: 600;
+}
+
+.userRole {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
 }

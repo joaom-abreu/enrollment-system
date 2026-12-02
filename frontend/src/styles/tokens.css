@@ -53,7 +53,9 @@
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
   --line-height: 1.5;
+  --line-height-tight: 1.25;
 
   --logo-size: 32px;
   --content-max-width: 1120px;
+  --form-max-width: 400px;
 }

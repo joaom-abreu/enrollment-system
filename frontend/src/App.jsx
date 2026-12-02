@@ -1,5 +1,8 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import HomeRedirect from "./components/HomeRedirect";
 import Layout from "./components/Layout/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { ROLES } from "./constants/roles";
 import BillingPage from "./pages/BillingPage";
 import CoursesPage from "./pages/CoursesPage";
 import CurriculaPage from "./pages/CurriculaPage";
@@ -18,19 +21,29 @@ function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/matricula" element={<EnrollmentPage />} />
-        <Route path="/minhas-matriculas" element={<MyEnrollmentsPage />} />
-        <Route path="/turmas" element={<ProfessorOfferingsPage />} />
-        <Route path="/turmas/:curriculumId/:disciplineId" element={<RosterPage />} />
-        <Route path="/cursos" element={<CoursesPage />} />
-        <Route path="/disciplinas" element={<DisciplinesPage />} />
-        <Route path="/professores" element={<ProfessorsPage />} />
-        <Route path="/alunos" element={<StudentsPage />} />
-        <Route path="/curriculos" element={<CurriculaPage />} />
-        <Route path="/curriculos/:id" element={<CurriculumDetailPage />} />
-        <Route path="/cobrancas" element={<BillingPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<HomeRedirect />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} />}>
+          <Route path="/matricula" element={<EnrollmentPage />} />
+          <Route path="/minhas-matriculas" element={<MyEnrollmentsPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={[ROLES.PROFESSOR]} />}>
+          <Route path="/turmas" element={<ProfessorOfferingsPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={[ROLES.PROFESSOR, ROLES.SECRETARY]} />}>
+          <Route path="/turmas/:curriculumId/:disciplineId" element={<RosterPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={[ROLES.SECRETARY]} />}>
+          <Route path="/cursos" element={<CoursesPage />} />
+          <Route path="/disciplinas" element={<DisciplinesPage />} />
+          <Route path="/professores" element={<ProfessorsPage />} />
+          <Route path="/alunos" element={<StudentsPage />} />
+          <Route path="/curriculos" element={<CurriculaPage />} />
+          <Route path="/curriculos/:id" element={<CurriculumDetailPage />} />
+          <Route path="/cobrancas" element={<BillingPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
