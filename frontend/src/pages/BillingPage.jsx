@@ -52,7 +52,16 @@ function BillingPage() {
                   <td>{notification.studentName}</td>
                   <td>{notification.registrationNumber}</td>
                   <td>{notification.semester}</td>
-                  <td>{notification.disciplineCodes.join(", ") || NO_DISCIPLINES}</td>
+                  <td>
+                    {notification.disciplineCodes.length === 0
+                      ? NO_DISCIPLINES
+                      : notification.disciplineCodes.map((code, index) => (
+                          <span key={code}>
+                            {index > 0 && ", "}
+                            <span className={styles.code}>{code}</span>
+                          </span>
+                        ))}
+                  </td>
                   <td>{notification.totalCredits}</td>
                   <td>{BILLING_REASON_LABELS[notification.reason]}</td>
                 </tr>
