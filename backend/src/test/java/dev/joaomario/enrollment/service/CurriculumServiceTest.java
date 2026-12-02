@@ -196,7 +196,7 @@ class CurriculumServiceTest {
     }
 
     @Test
-    void offeringResponseCountsActiveEnrollmentsAndVacancies() {
+    void offeringResponseCountsActiveAndConfirmedEnrollmentsAndVacancies() {
         Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
         curriculum.addOffering("d-1", "p-1");
         when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
@@ -204,8 +204,8 @@ class CurriculumServiceTest {
                 .thenReturn(List.of(withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1")));
         when(professorRepository.findAllById(anyList()))
                 .thenReturn(List.of(withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1")));
-        when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatus("c-1", "d-1", EnrollmentStatus.ACTIVE))
-                .thenReturn(58L);
+        when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatusIn("c-1", "d-1",
+                List.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.CONFIRMED))).thenReturn(58L);
 
         CurriculumResponse response = curriculumService.get("c-1");
 

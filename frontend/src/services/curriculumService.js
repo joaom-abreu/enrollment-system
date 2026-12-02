@@ -27,3 +27,7 @@ export function removeOffering(id, disciplineId) {
 export function getCurrentCurriculum() {
   return request("/api/curricula/current");
 }
+
+export function closeEnrollmentPeriod(id) {
+  return request(`/api/curricula/${id}/close`, { method: "POST" });
+}

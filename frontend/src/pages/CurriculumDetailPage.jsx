@@ -6,7 +6,13 @@ import OfferingForm from "../components/OfferingForm/OfferingForm";
 import PeriodForm from "../components/PeriodForm/PeriodForm";
 import { offeringStatusLabel } from "../constants/offeringStatus";
 import { PERIOD_STATUS_LABELS } from "../constants/periodStatus";
-import { addOffering, getCurriculum, removeOffering, updatePeriod } from "../services/curriculumService";
+import {
+  addOffering,
+  closeEnrollmentPeriod,
+  getCurriculum,
+  removeOffering,
+  updatePeriod,
+} from "../services/curriculumService";
 import { listDisciplines } from "../services/disciplineService";
 import { listProfessors } from "../services/professorService";
 import { formatDate } from "../utils/formatters";
@@ -14,6 +20,22 @@ import styles from "./CurriculumDetailPage.module.css";
 
 const CLOSED_STATUS = "CLOSED";
 const FIX_FIELDS_MESSAGE = "Confira os campos destacados.";
+const MIN_STUDENTS = 3;
+
+function closeConfirmation(semester) {
+  return (
+    `Encerrar o período de matrículas de ${semester}?\n\n` +
+    `Disciplinas com ${MIN_STUDENTS} ou mais alunos ficam ativas e as matrículas delas são confirmadas. ` +
+    "As outras são canceladas. Cada aluno recebe a cobrança final. Esta ação não pode ser desfeita."
+  );
+}
+
+function closeSummary(result) {
+  return (
+    `Período de ${result.semester} encerrado: ${result.activeOfferings} disciplina(s) ativa(s), ` +
+    `${result.cancelledOfferings} cancelada(s) e ${result.notifiedStudents} aluno(s) notificado(s).`
+  );
+}
 
 function errorText(error) {
   return Object.keys(error.fieldErrors ?? {}).length ? FIX_FIELDS_MESSAGE : error.message;
@@ -87,6 +109,23 @@ function CurriculumDetailPage() {
     }
   }
 
+  async function handleClose() {
+    if (!window.confirm(closeConfirmation(curriculum.semester))) {
+      return;
+    }
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const result = await closeEnrollmentPeriod(id);
+      setCurriculum(await getCurriculum(id));
+      setMessage({ type: "success", text: closeSummary(result) });
+    } catch (error) {
+      setMessage({ type: "error", text: error.message });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loading) {
     return <p>Carregando currículo...</p>;
   }
@@ -129,6 +168,21 @@ function CurriculumDetailPage() {
         )}
       </div>
 
+      {!isClosed && (
+        <div className={styles.card}>
+          <h2>Encerrar período de matrículas</h2>
+          <p>
+            Ao encerrar, cada disciplina com pelo menos {MIN_STUDENTS} alunos fica ativa e as demais são canceladas.
+            Depois disso, o semestre fica só para leitura.
+          </p>
+          <div>
+            <Button variant="danger" disabled={submitting} onClick={handleClose}>
+              Encerrar período de matrículas
+            </Button>
+          </div>
+        </div>
+      )}
+
       <h2>Ofertas</h2>
       {offerings.length === 0 && <p className={styles.empty}>Nenhuma disciplina ofertada ainda.</p>}
       {offerings.length > 0 && (
@@ -141,6 +195,7 @@ function CurriculumDetailPage() {
                 <th scope="col">Créditos</th>
                 <th scope="col">Professor</th>
                 <th scope="col">Status</th>
+                <th scope="col">Matriculados</th>
                 <th scope="col">Vagas</th>
                 {!isClosed && <th scope="col">Ações</th>}
               </tr>
@@ -153,6 +208,7 @@ function CurriculumDetailPage() {
                   <td>{offering.credits}</td>
                   <td>{offering.professorName}</td>
                   <td>{offeringStatusLabel(offering)}</td>
+                  <td>{offering.activeEnrollments}</td>
                   <td>{offering.vacancies}</td>
                   {!isClosed && (
                     <td>

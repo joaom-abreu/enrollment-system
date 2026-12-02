@@ -5,6 +5,7 @@ import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.EnrollmentType;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface EnrollmentRepository extends MongoRepository<Enrollment, String> {
@@ -20,6 +21,9 @@ public interface EnrollmentRepository extends MongoRepository<Enrollment, String
 
     long countByCurriculumIdAndDisciplineIdAndStatus(String curriculumId, String disciplineId,
                                                      EnrollmentStatus status);
+
+    long countByCurriculumIdAndDisciplineIdAndStatusIn(String curriculumId, String disciplineId,
+                                                       Collection<EnrollmentStatus> statuses);
 
     long countByStudentIdAndCurriculumIdAndTypeAndStatus(String studentId, String curriculumId, EnrollmentType type,
                                                          EnrollmentStatus status);

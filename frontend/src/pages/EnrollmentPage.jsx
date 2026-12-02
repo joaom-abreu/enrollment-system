@@ -12,8 +12,11 @@ import { formatDate } from "../utils/formatters";
 import styles from "./EnrollmentPage.module.css";
 
 const OPEN_STATUS = "OPEN";
+const CLOSED_STATUS = "CLOSED";
 const ACTIVE_STATUS = "ACTIVE";
+const CURRENT_STATUSES = ["ACTIVE", "CONFIRMED"];
 const PERIOD_CLOSED_MESSAGE = "Período de matrículas fechado.";
+const RESULT_MESSAGE = "O semestre foi encerrado. Veja abaixo o resultado das suas matrículas.";
 
 function countByType(enrollments, type) {
   return enrollments.filter((enrollment) => enrollment.type === type).length;
@@ -91,13 +94,13 @@ function EnrollmentPage() {
 
   const { period, offerings } = curriculum;
   const isOpen = period.status === OPEN_STATUS;
-  const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === ACTIVE_STATUS);
-  const enrolledIds = new Set(activeEnrollments.map((enrollment) => enrollment.discipline.id));
+  const currentEnrollments = enrollments.filter((enrollment) => CURRENT_STATUSES.includes(enrollment.status));
+  const enrolledIds = new Set(currentEnrollments.map((enrollment) => enrollment.discipline.id));
   const counts = {
-    [ENROLLMENT_TYPES.MANDATORY]: countByType(activeEnrollments, ENROLLMENT_TYPES.MANDATORY),
-    [ENROLLMENT_TYPES.OPTIONAL]: countByType(activeEnrollments, ENROLLMENT_TYPES.OPTIONAL),
+    [ENROLLMENT_TYPES.MANDATORY]: countByType(currentEnrollments, ENROLLMENT_TYPES.MANDATORY),
+    [ENROLLMENT_TYPES.OPTIONAL]: countByType(currentEnrollments, ENROLLMENT_TYPES.OPTIONAL),
   };
-  const totalCredits = activeEnrollments.reduce((sum, enrollment) => sum + enrollment.discipline.credits, 0);
+  const totalCredits = currentEnrollments.reduce((sum, enrollment) => sum + enrollment.discipline.credits, 0);
 
   function canEnroll(offering, type) {
     return (
@@ -116,6 +119,7 @@ function EnrollmentPage() {
         <StatusBadge tone={PERIOD_STATUS_TONES[period.status]}>{PERIOD_STATUS_LABELS[period.status]}</StatusBadge>
       </p>
       {!isOpen && <Alert type="warning">{PERIOD_CLOSED_MESSAGE}</Alert>}
+      {period.status === CLOSED_STATUS && <Alert type="info">{RESULT_MESSAGE}</Alert>}
       {message && <Alert type={message.type}>{message.text}</Alert>}
 
       <div className={styles.card}>
