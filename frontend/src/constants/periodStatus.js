@@ -4,3 +4,10 @@ export const PERIOD_STATUS_LABELS = {
   ENDED: "Prazo encerrado",
   CLOSED: "Encerrado",
 };
+
+export const PERIOD_STATUS_TONES = {
+  SCHEDULED: "info",
+  OPEN: "success",
+  ENDED: "warning",
+  CLOSED: "neutral",
+};

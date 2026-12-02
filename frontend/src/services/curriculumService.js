@@ -23,3 +23,7 @@ export function addOffering(id, offering) {
 export function removeOffering(id, disciplineId) {
   return request(`/api/curricula/${id}/offerings/${disciplineId}`, { method: "DELETE" });
 }
+
+export function getCurrentCurriculum() {
+  return request("/api/curricula/current");
+}
