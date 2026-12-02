@@ -31,3 +31,7 @@ export function getCurrentCurriculum() {
 export function closeEnrollmentPeriod(id) {
   return request(`/api/curricula/${id}/close`, { method: "POST" });
 }
+
+export function getRoster(curriculumId, disciplineId) {
+  return request(`/api/curricula/${curriculumId}/offerings/${disciplineId}/students`);
+}

@@ -197,7 +197,7 @@ function CurriculumDetailPage() {
                 <th scope="col">Status</th>
                 <th scope="col">Matriculados</th>
                 <th scope="col">Vagas</th>
-                {!isClosed && <th scope="col">Ações</th>}
+                <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -210,13 +210,16 @@ function CurriculumDetailPage() {
                   <td>{offeringStatusLabel(offering)}</td>
                   <td>{offering.activeEnrollments}</td>
                   <td>{offering.vacancies}</td>
-                  {!isClosed && (
-                    <td>
-                      <Button variant="danger" onClick={() => handleRemoveOffering(offering)}>
-                        Remover
-                      </Button>
-                    </td>
-                  )}
+                  <td>
+                    <div className={styles.rowActions}>
+                      <Link to={`/turmas/${curriculum.id}/${offering.disciplineId}`}>Ver alunos</Link>
+                      {!isClosed && (
+                        <Button variant="danger" onClick={() => handleRemoveOffering(offering)}>
+                          Remover
+                        </Button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -15,3 +15,7 @@ export function updateProfessor(id, professor) {
 export function deleteProfessor(id) {
   return request(`/api/professors/${id}`, { method: "DELETE" });
 }
+
+export function listMyOfferings() {
+  return request("/api/professors/me/offerings");
+}

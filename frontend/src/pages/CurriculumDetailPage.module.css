@@ -26,7 +26,8 @@
 
 .rowActions {
   display: flex;
-  gap: var(--space-sm);
+  align-items: center;
+  gap: var(--space-md);
 }
 
 .card {
