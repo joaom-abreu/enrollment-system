@@ -19,7 +19,7 @@
 
 ## 🚧 Status do Projeto
 
-[![CI](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml/badge.svg)](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml) [![Versão](https://img.shields.io/badge/Versão-v1.0.0-1F4E79)](https://github.com/joaom-abreu/enrollment-system/releases) ![Status](https://img.shields.io/badge/Status-protótipo_concluído-1F4E79) [![Licença](https://img.shields.io/github/license/joaom-abreu/enrollment-system)](#-licença)
+[![CI](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml/badge.svg)](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml) [![Versão](https://img.shields.io/badge/Versão-v1.0.1-1F4E79)](https://github.com/joaom-abreu/enrollment-system/releases) ![Status](https://img.shields.io/badge/Status-protótipo_concluído-1F4E79) [![Licença](https://img.shields.io/github/license/joaom-abreu/enrollment-system)](#-licença)
 
 ![Java](https://img.shields.io/badge/Java-25-1F4E79?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-1F4E79?style=for-the-badge&logo=springboot&logoColor=white) ![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-1F4E79?style=for-the-badge&logo=mongodb&logoColor=white) ![React](https://img.shields.io/badge/React-19.3-1F4E79?style=for-the-badge&logo=react&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8.4-1F4E79?style=for-the-badge&logo=vite&logoColor=white) ![React Router](https://img.shields.io/badge/React_Router-7.18-1F4E79?style=for-the-badge&logo=reactrouter&logoColor=white)
 

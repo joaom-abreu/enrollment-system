@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>dev.joaomario</groupId>
 	<artifactId>enrollment</artifactId>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 	<name>enrollment</name>
 	<description/>
 	<url/>
