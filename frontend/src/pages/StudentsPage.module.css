@@ -1,0 +1,47 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.page h1,
+.page p {
+  margin: 0;
+}
+
+.empty {
+  color: var(--color-text-secondary);
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.tableWrapper td {
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.search > :first-child {
+  flex: 1 1 var(--form-max-width);
+  max-width: var(--form-max-width);
+}
+
+.searchActions {
+  display: flex;
+  gap: var(--space-sm);
+}
