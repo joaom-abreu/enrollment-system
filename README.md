@@ -4,7 +4,7 @@
   <tr>
     <td width="800px">
       <div align="justify">
-        Sistema web de <b>matrículas de uma universidade</b>. A secretaria cadastra cursos, disciplinas, professores e alunos, gera o <i>currículo de cada semestre</i> e define o <i>período de matrículas</i>. Durante o período, o aluno se matricula em até <b>4 disciplinas obrigatórias</b> e <b>2 optativas</b> e pode cancelar matrículas; cada mudança é enviada ao <b>sistema de cobranças</b>. Ao fim do período, só as disciplinas com pelo menos 3 alunos continuam ativas. Back-end em <b>Spring Boot</b>, front-end em <b>React + Vite</b> e banco no <b>MongoDB Atlas</b>, seguindo a arquitetura <b>MVC</b>.
+        Sistema web de <b>matrículas de uma universidade</b>. A secretaria cadastra cursos, disciplinas, professores e alunos, gera o <i>currículo de cada semestre</i> e define o <i>período de matrículas</i>. Durante o período, o aluno se matricula em até <b>4 disciplinas obrigatórias</b> e <b>2 optativas</b> e pode cancelar matrículas; cada mudança é enviada ao <b>sistema de cobranças</b>. Ao encerrar o período, só as disciplinas com pelo menos 3 alunos continuam ativas. Back-end em <b>Spring Boot</b>, front-end em <b>React + Vite</b> e banco no <b>MongoDB Atlas</b>, seguindo a arquitetura <b>MVC</b>.
       </div>
     </td>
     <td>
@@ -19,25 +19,30 @@
 
 ## 🚧 Status do Projeto
 
-![Status](https://img.shields.io/badge/Status-em_construção-1F4E79) [![Licença](https://img.shields.io/github/license/joaom-abreu/enrollment-system)](#-licença)
+[![CI](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml/badge.svg)](https://github.com/joaom-abreu/enrollment-system/actions/workflows/ci.yml) ![Status](https://img.shields.io/badge/Status-protótipo_concluído-1F4E79) [![Licença](https://img.shields.io/github/license/joaom-abreu/enrollment-system)](#-licença)
 
-Etapa atual: **Modelo de Análise** (diagrama de casos de uso e histórias de usuário).
+![Java](https://img.shields.io/badge/Java-25-1F4E79?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-1F4E79?style=for-the-badge&logo=springboot&logoColor=white) ![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-1F4E79?style=for-the-badge&logo=mongodb&logoColor=white) ![React](https://img.shields.io/badge/React-19.3-1F4E79?style=for-the-badge&logo=react&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8.4-1F4E79?style=for-the-badge&logo=vite&logoColor=white) ![React Router](https://img.shields.io/badge/React_Router-7.18-1F4E79?style=for-the-badge&logo=reactrouter&logoColor=white)
 
 ---
 
 ## 📚 Índice
 
 - [Sobre o Projeto](#-sobre-o-projeto)
-- [Funcionalidades Previstas](#-funcionalidades-previstas)
+- [Funcionalidades](#-funcionalidades)
 - [Diagrama de Casos de Uso](#-diagrama-de-casos-de-uso)
 - [Regras de Negócio](#-regras-de-negócio)
 - [Histórias de Usuário](#-histórias-de-usuário)
 - [Tecnologias Utilizadas](#-tecnologias-utilizadas)
 - [Arquitetura](#-arquitetura)
 - [Instalação e Execução](#-instalação-e-execução)
+- [Contas de Demonstração](#-contas-de-demonstração)
+- [Deploy](#-deploy)
 - [Estrutura de Pastas](#-estrutura-de-pastas)
 - [Demonstração](#-demonstração)
+- [Endpoints da API](#-endpoints-da-api)
 - [Testes](#-testes)
+- [Interpretações e Limitações](#-interpretações-e-limitações)
+- [Documentações Utilizadas](#-documentações-utilizadas)
 - [Autor](#-autor)
 - [Licença](#-licença)
 
@@ -58,24 +63,25 @@ Todos entram com usuário e senha, e cada perfil só vê o que lhe cabe.
 
 ---
 
-## ✨ Funcionalidades Previstas
+## ✨ Funcionalidades
 
-- 🔐 **Login com usuário e senha** para alunos, professores e secretaria, com acesso de acordo com o perfil.
-- 🗂️ **Cadastros da secretaria:** cursos, disciplinas, professores e alunos.
-- 📅 **Currículo do semestre:** disciplinas ofertadas, cada uma com um professor, e o período de matrículas.
-- 📝 **Matrícula do aluno:** até 4 disciplinas obrigatórias e 2 optativas, com no máximo 60 alunos por disciplina.
-- ❌ **Cancelamento de matrícula** enquanto o período estiver aberto.
-- ✅ **Encerramento do período:** disciplinas com 3 ou mais alunos ficam ativas; as outras são canceladas.
-- 💳 **Notificação ao sistema de cobranças** a cada matrícula, cancelamento e encerramento.
-- 👨‍🏫 **Turmas do professor:** lista de alunos matriculados em cada disciplina.
+- 🔐 **Login com usuário e senha** (JWT) para alunos, professores e secretaria; cada perfil vê só o próprio menu e as próprias telas.
+- 🗂️ **Cadastros da secretaria:** cursos, disciplinas (com filtro por curso), professores e alunos (com busca por nome ou número de matrícula).
+- 📅 **Currículo do semestre:** disciplinas ofertadas, cada uma com um professor, e o período de matrículas com datas editáveis.
+- 📝 **Matrícula do aluno:** até 4 disciplinas obrigatórias e 2 optativas, com no máximo 60 alunos por disciplina e contadores na tela.
+- ❌ **Cancelamento de matrícula** enquanto o período estiver aberto, liberando a vaga na hora.
+- ✅ **Encerramento do período:** disciplinas com 3 ou mais alunos ficam ativas e as matrículas são confirmadas; as outras são canceladas.
+- 💳 **Notificação ao sistema de cobranças** (simulado) a cada matrícula, cancelamento e encerramento, com a lista de disciplinas e o total de créditos.
+- 👨‍🏫 **Turmas do professor:** lista de alunos matriculados em cada disciplina que ele ministra.
+- 📖 **Documentação da API** com Swagger, incluindo o botão Authorize para testar com o token.
 
 ---
 
 ## 🎯 Diagrama de Casos de Uso
 
-<img src="./docs/uml/v1/casos-de-uso.png" alt="Diagrama de casos de uso v1" width="800px">
+<img src="./docs/uml/v2/casos-de-uso.png" alt="Diagrama de casos de uso" width="800px">
 
-Fonte em PlantUML: [`docs/uml/v1/casos-de-uso.puml`](./docs/uml/v1/casos-de-uso.puml).
+Fonte em PlantUML: [`docs/uml/v2/casos-de-uso.puml`](./docs/uml/v2/casos-de-uso.puml). A versão inicial (v1), feita antes do código, está em [`docs/uml/v1`](./docs/uml/v1).
 
 ---
 
@@ -99,7 +105,7 @@ Fonte em PlantUML: [`docs/uml/v1/casos-de-uso.puml`](./docs/uml/v1/casos-de-uso.
 | RN14 | Não dá para excluir curso com disciplinas ou alunos, disciplina que está em algum currículo, professor com ofertas nem aluno com matrículas. |
 
 > [!NOTE]
-> **Interpretação do enunciado:** as "4 disciplinas como 1ª opção" são tratadas como **obrigatórias** e as "2 alternativas" como **optativas**. O aluno pode cursar as 6 ao mesmo tempo.
+> As escolhas feitas onde o enunciado deixa margem (como "1ª opção" = obrigatória e "alternativa" = optativa) estão em [Interpretações e Limitações](#-interpretações-e-limitações).
 
 ---
 
@@ -309,93 +315,332 @@ Fonte em PlantUML: [`docs/uml/v1/casos-de-uso.puml`](./docs/uml/v1/casos-de-uso.
 
 ## 🛠 Tecnologias Utilizadas
 
-Tecnologias previstas para o projeto:
-
 ### 💻 Front-end
 
-* **Biblioteca:** React 19
-* **Linguagem:** JavaScript
-* **Estilização:** CSS Modules
-* **Rotas:** React Router 7
-* **Gerenciamento de Estado:** Context API
-* **Build Tool:** Vite 8
+* **Biblioteca:** React 19.3
+* **Linguagem:** JavaScript (sem TypeScript)
+* **Rotas:** React Router 7.18
+* **Estado da sessão:** Context API (`AuthContext`)
+* **Estilização:** CSS Modules com variáveis de tema em `styles/tokens.css`
+* **Build Tool:** Vite 8.4
+* **Lint:** oxlint
 
 ### 🖥️ Back-end
 
 * **Linguagem:** Java 25
-* **Framework:** Spring Boot 4.2.0 (Maven)
-* **Banco de Dados:** MongoDB Atlas
-* **Acesso a dados:** Spring Data MongoDB
-* **Autenticação:** Spring Security + JWT
-* **Documentação da API:** Swagger (springdoc-openapi)
+* **Framework:** Spring Boot 4.2.0 (Maven Wrapper)
+* **Banco de Dados:** MongoDB Atlas (cluster gratuito M0)
+* **Acesso a dados:** Spring Data MongoDB (`MongoRepository`)
+* **Autenticação:** Spring Security + JWT (JJWT 0.13.0) e senhas com BCrypt
+* **Validação:** Bean Validation (`@Valid`)
+* **Documentação da API:** Swagger (springdoc-openapi 3.2.1)
+* **Testes:** JUnit 5, Mockito e MockMvc
 
 ### ⚙️ Infraestrutura & Ferramentas
 
-* **CI:** GitHub Actions
+* **CI:** GitHub Actions (testes do back-end, lint e build do front-end a cada push)
 * **Diagramas:** PlantUML
+* **Execução local conjunta:** `concurrently` (script `npm run dev:all`)
 
 ---
 
 ## 🏗 Arquitetura
 
-O sistema segue a arquitetura **MVC em camadas**, dividida em dois projetos no mesmo repositório: o front-end em React (a **View**) e o back-end em Spring Boot, que expõe uma API REST. Os dois conversam por HTTP com JSON, e só o back-end acessa o MongoDB Atlas.
+O sistema segue a arquitetura **MVC em camadas**, dividida em dois projetos no mesmo repositório: o front-end em React (a **View**) e o back-end em Spring Boot, que expõe uma API REST. Os dois conversam por HTTP com JSON, enviando o token JWT no cabeçalho `Authorization`, e só o back-end acessa o MongoDB Atlas.
 
 ### Diagrama de Pacotes
 
-<img src="./docs/uml/v1/pacotes.png" alt="Diagrama de pacotes v1" width="800px">
+<img src="./docs/uml/v2/pacotes.png" alt="Diagrama de pacotes" width="800px">
 
-Fonte em PlantUML: [`docs/uml/v1/pacotes.puml`](./docs/uml/v1/pacotes.puml).
+Fonte em PlantUML: [`docs/uml/v2/pacotes.puml`](./docs/uml/v2/pacotes.puml).
 
 **Back-end** (as dependências apontam do controller para o model):
 
 | Camada | Pacotes | Papel |
 | --- | --- | --- |
-| Controller | `controller` | Recebe as requisições HTTP, valida os DTOs de entrada, chama um service e devolve um DTO. Não acessa o banco. |
-| Service | `service` | Regras de negócio, checagem de perfil e de dono e conversão de documento para DTO. |
-| Model | `model`, `repository` | Documentos do MongoDB, com as regras de estado nos próprios métodos, e os repositórios que leem e gravam no banco. |
-| Apoio | `dto`, `security`, `config`, `exception` | Objetos de entrada e saída da API, login com JWT, configurações (CORS, relógio, carga inicial) e o tratamento de erros. |
+| Controller | `controller` | Recebe as requisições HTTP, valida os DTOs de entrada com `@Valid`, chama um service e devolve um DTO. Não acessa o banco. |
+| Service | `service` | Regras de negócio, checagem de perfil e de dono, conversão de documento para DTO e notificação ao sistema de cobranças (`BillingNotifier`). |
+| Model | `model`, `repository` | Documentos do MongoDB, com as regras de estado nos próprios métodos (`Curriculum.closeEnrollment`, `Offering.hasVacancy`, `Enrollment.cancel`...), e os repositórios que leem e gravam no banco. |
+| Apoio | `dto`, `security`, `config`, `exception` | Objetos de entrada e saída da API, login com JWT, configurações (CORS, relógio, Swagger, carga inicial) e o tratamento de erros. |
 
 **Front-end** (a View): as páginas (`pages`) usam componentes reutilizáveis (`components`) e nunca chamam a API direto: todas as requisições passam por `services`, que lê o endereço da API em `config`. A sessão do usuário fica em `contexts` e é lida pelos `hooks`.
 
-O **Sistema de Cobranças** é externo e simulado: cada notificação é gravada no banco e escrita no log do back-end.
-
-O histórico das versões dos diagramas e a ligação entre casos de uso e histórias estão em [`docs/uml/README.md`](./docs/uml/README.md).
-
 ### Diagrama de Classes
 
-<img src="./docs/uml/v1/classes.png" alt="Diagrama de classes v1" width="800px">
+<img src="./docs/uml/v2/classes.png" alt="Diagrama de classes" width="800px">
 
-Fonte em PlantUML: [`docs/uml/v1/classes.puml`](./docs/uml/v1/classes.puml).
+Fonte em PlantUML: [`docs/uml/v2/classes.puml`](./docs/uml/v2/classes.puml).
 
-- Cada classe com estereótipo (`<<students>>`, `<<curricula>>`...) é um documento do MongoDB salvo na coleção com esse nome.
-- `User` é abstrata: aluno, professor e secretaria herdam os dados de login, e cada perfil fica na sua própria coleção.
-- `EnrollmentPeriod` e `Offering` ficam embutidos no `Curriculum` (composição), porque só existem dentro do semestre.
-- As outras associações são guardadas como id do documento (por exemplo, `Enrollment.studentId`).
-- As regras de estado ficam nos métodos das próprias classes, como `Offering.hasVacancy` e `Enrollment.cancel`.
+### Modelagem no MongoDB: embutir × referenciar
+
+| Decisão | Onde | Por quê |
+| --- | --- | --- |
+| **Embutir** | `EnrollmentPeriod` e `Offering` dentro do documento de `Curriculum` | São parte do semestre (composição no diagrama): só existem dentro dele, são poucos e são sempre lidos juntos. Fica um documento por semestre. |
+| **Referenciar por id** | `Enrollment` em uma coleção própria, guardando `studentId`, `curriculumId` e `disciplineId` | Matrículas crescem sem limite e são consultadas por aluno e por disciplina. Embutir no currículo ou no aluno deixaria o documento enorme. |
+| **Referenciar por id** | `Discipline.courseId`, `Student.courseId`, `Offering.professorId`, `BillingNotification.studentId` | O service busca explicitamente o que precisa; nada de consulta escondida (`@DBRef` não é usado). |
+| **Uma coleção por perfil** | `students`, `professors` e `secretaries`, todos herdando de `User` | Espelha a herança do diagrama e cada repositório devolve só o seu tipo. O login procura o usuário nas três coleções. |
+
+### Versões dos modelos
+
+Os diagramas são versionados em [`docs/uml`](./docs/uml): a **v1** é o modelo inicial, feito antes do código, e a **v2** foi refeita a partir do código final. O que mudou de uma versão para outra, e por quê, está em [`docs/uml/README.md`](./docs/uml/README.md).
 
 ---
 
 ## 🔧 Instalação e Execução
 
-🚧 Em construção.
+### Pré-requisitos
+
+* **Java JDK 25**
+* **Node.js 24** (versão indicada em `frontend/.nvmrc`) e npm
+* **Conta no MongoDB Atlas** com um cluster (o gratuito M0 basta)
+* Maven não precisa ser instalado: o projeto usa o Maven Wrapper (`./mvnw`)
+
+### 💾 MongoDB Atlas
+
+1. Em **Database Access**, crie um usuário para a aplicação (por exemplo, `enrollment-app`) com uma senha sem caracteres especiais.
+2. Em **Network Access**, clique em **Add Current IP Address**. Se o seu IP mudar, adicione o novo.
+3. Em **Connect › Drivers › Java**, copie a connection string. O banco `enrollment` é criado sozinho no primeiro uso.
+
+### 🔑 Variáveis de Ambiente
+
+Copie `backend/.env.example` para `backend/.env` e preencha os valores. O Spring lê esse arquivo sozinho (`spring.config.import`).
+
+| Variável | Descrição | Exemplo |
+| :--- | :--- | :--- |
+| `MONGODB_URI` | Connection string do Atlas. O `serverSelectionTimeoutMS` faz o back-end desistir em 5 s se o banco não responder. | `mongodb+srv://enrollment-app:SENHA@cluster0.xxxxx.mongodb.net/?serverSelectionTimeoutMS=5000` |
+| `MONGODB_DATABASE` | Nome do banco (padrão `enrollment`). | `enrollment` |
+| `JWT_SECRET` | Chave de assinatura dos tokens. Gere com `openssl rand -base64 32`. | — |
+| `JWT_EXPIRATION_MINUTES` | Validade do token (padrão 120). | `120` |
+| `CORS_ALLOWED_ORIGINS` | Origens do front-end, separadas por vírgula (padrão `http://localhost:5173`). | `http://localhost:5173` |
+| `SEED_SECRETARY_PASSWORD` | Senha da conta `secretaria`, criada na primeira execução. | — |
+| `SEED_DEMO_DATA` | `true` cria os dados de demonstração (padrão `false`). | `true` |
+| `SEED_DEMO_PASSWORD` | Senha dos professores e alunos de demonstração. | — |
+
+O front-end funciona sem `.env`. Para apontar para outra API, copie `frontend/.env.example` para `frontend/.env` e defina `VITE_API_URL` (padrão `http://localhost:8080`).
+
+### 📦 Instalação de Dependências
+
+```bash
+git clone https://github.com/joaom-abreu/enrollment-system.git
+cd enrollment-system/frontend
+npm install
+```
+
+As dependências do back-end são baixadas pelo Maven Wrapper na primeira execução.
+
+### ⚡ Como Executar a Aplicação
+
+**Opção 1: tudo em um terminal**, com o `concurrently`:
+
+```bash
+cd frontend
+npm run dev:all
+```
+
+**Opção 2: dois terminais.**
+
+Terminal 1, back-end:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+Terminal 2, front-end:
+
+```bash
+cd frontend
+npm run dev
+```
+
+| Endereço | O que é |
+| --- | --- |
+| http://localhost:5173 | Aplicação web |
+| http://localhost:8080/api/status | Status do back-end e do MongoDB |
+| http://localhost:8080/swagger-ui.html | Documentação da API (Swagger) |
+
+---
+
+## 👥 Contas de Demonstração
+
+Com `SEED_DEMO_DATA=true`, a primeira execução cria os dados abaixo (só o que ainda não existe). Todos os nomes são fictícios.
+
+| Perfil | Usuários | Senha |
+| --- | --- | --- |
+| Secretaria | `secretaria` | valor de `SEED_SECRETARY_PASSWORD` |
+| Professor | `prof.ana`, `prof.bruno`, `prof.carla` | valor de `SEED_DEMO_PASSWORD` |
+| Aluno | `aluno.maria`, `aluno.pedro`, `aluno.julia`, `aluno.lucas`, `aluno.sofia` | valor de `SEED_DEMO_PASSWORD` |
+
+Também são criados os cursos "Engenharia de Software" e "Ciência da Computação", 8 disciplinas de Engenharia de Software (`ES-101` a `ES-302`) e o currículo do próximo semestre, com o período de matrículas aberto de hoje até daqui a 14 dias e as 8 disciplinas ofertadas, divididas entre os 3 professores.
+
+---
+
+## 🚀 Deploy
+
+O projeto não tem deploy: ele roda localmente, como descrito em [Instalação e Execução](#-instalação-e-execução), e acessa o banco no MongoDB Atlas.
 
 ---
 
 ## 📂 Estrutura de Pastas
 
-🚧 Em construção.
+```
+.
+├── .github/workflows/ci.yml       # CI: testes do back-end, lint e build do front-end
+├── README.md
+├── LICENSE
+├── docs/
+│   ├── assets/                    # logo e foto do autor
+│   ├── screenshots/               # prints usados na seção Demonstração
+│   └── uml/                       # diagramas por versão (v1, v2) e histórico de mudanças
+├── backend/                       # API REST em Spring Boot
+│   ├── .env.example               # variáveis de ambiente, sem valores reais
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/dev/joaomario/enrollment/
+│       │   ├── config/            # CORS, Clock, Swagger e carga inicial (DataSeeder)
+│       │   ├── controller/        # endpoints REST
+│       │   ├── dto/               # records de entrada e saída, por assunto
+│       │   ├── exception/         # GlobalExceptionHandler, ErrorResponse e exceções
+│       │   ├── model/             # documentos do MongoDB, classes embutidas e enums
+│       │   ├── repository/        # interfaces MongoRepository
+│       │   ├── security/          # Spring Security, JWT e usuário logado
+│       │   └── service/           # regras de negócio e notificação de cobranças
+│       ├── main/resources/application.properties
+│       └── test/java/dev/joaomario/enrollment/   # testes sem banco
+└── frontend/                      # aplicação React + Vite
+    ├── .env.example
+    ├── .nvmrc
+    ├── package.json
+    ├── vite.config.js
+    └── src/
+        ├── App.jsx                # tabela de rotas
+        ├── main.jsx
+        ├── components/            # Layout, ProtectedRoute, StatusBadge, formulários...
+        ├── config/                # endereço da API
+        ├── constants/             # rótulos de perfis e status
+        ├── contexts/              # sessão do usuário (AuthContext)
+        ├── hooks/                 # useAuth
+        ├── pages/                 # uma página por tela
+        ├── services/              # httpClient e um service por recurso da API
+        ├── styles/                # tokens.css e global.css
+        └── utils/                 # formatação de datas
+```
 
 ---
 
 ## 🎥 Demonstração
 
-🚧 Em construção.
+| Login | Matrícula do aluno |
+| :---: | :---: |
+| <img src="./docs/screenshots/01-login.png" alt="Tela de login" width="400px"> | <img src="./docs/screenshots/02-matricula-aluno.png" alt="Tela de matrícula do aluno com contadores e botões" width="400px"> |
+| **Minhas matrículas depois do encerramento** | **Currículo com ofertas** |
+| <img src="./docs/screenshots/03-minhas-matriculas.png" alt="Matrículas confirmadas e canceladas depois do encerramento" width="400px"> | <img src="./docs/screenshots/04-curriculo-ofertas.png" alt="Currículo do semestre com período, ofertas e matriculados" width="400px"> |
+| **Encerramento do período** | **Turma do professor** |
+| <img src="./docs/screenshots/05-encerramento.png" alt="Resumo do encerramento com disciplinas ativas e canceladas" width="400px"> | <img src="./docs/screenshots/06-turma-professor.png" alt="Lista de alunos de uma turma do professor" width="400px"> |
+| **Cobranças** | **Swagger** |
+| <img src="./docs/screenshots/07-cobrancas.png" alt="Notificações enviadas ao sistema de cobranças" width="400px"> | <img src="./docs/screenshots/08-swagger.png" alt="Documentação da API no Swagger" width="400px"> |
+
+---
+
+## 🔌 Endpoints da API
+
+Base: `http://localhost:8080`. Todos os erros saem no mesmo formato JSON (`status`, `error`, `message`, `path`, `timestamp` e `fieldErrors`).
+
+| Método | Rota | Quem | O que faz |
+| --- | --- | --- | --- |
+| POST | `/api/auth/login` | público | Login; devolve o token e o usuário |
+| GET | `/api/auth/me` | logado | Usuário logado |
+| GET | `/api/status` | público | Status do back-end e do MongoDB |
+| GET | `/api/courses` | logado | Lista os cursos com o número de disciplinas |
+| POST / PUT / DELETE | `/api/courses`, `/api/courses/{id}` | secretaria | Cria, edita e exclui curso |
+| GET | `/api/disciplines?courseId=` | logado | Lista as disciplinas, com filtro opcional por curso |
+| POST / PUT / DELETE | `/api/disciplines`, `/api/disciplines/{id}` | secretaria | Cria, edita e exclui disciplina |
+| GET / POST | `/api/professors` | secretaria | Lista e cria professores |
+| PUT / DELETE | `/api/professors/{id}` | secretaria | Edita e exclui professor |
+| GET | `/api/professors/me/offerings` | professor | Turmas do professor logado |
+| GET | `/api/students?search=` | secretaria | Lista alunos, com busca por nome ou número de matrícula |
+| POST / PUT / DELETE | `/api/students`, `/api/students/{id}` | secretaria | Cria, edita e exclui aluno |
+| GET | `/api/curricula` | logado | Lista os currículos, do semestre mais novo ao mais antigo |
+| GET | `/api/curricula/current` | logado | Currículo com período aberto hoje (ou o mais novo) |
+| GET | `/api/curricula/{id}` | logado | Currículo com período e ofertas |
+| POST | `/api/curricula` | secretaria | Cria o currículo de um semestre |
+| PUT | `/api/curricula/{id}/period` | secretaria | Muda as datas do período |
+| POST | `/api/curricula/{id}/offerings` | secretaria | Adiciona uma oferta |
+| DELETE | `/api/curricula/{id}/offerings/{disciplineId}` | secretaria | Remove uma oferta |
+| POST | `/api/curricula/{id}/close` | secretaria | Encerra o período de matrículas |
+| GET | `/api/curricula/{id}/offerings/{disciplineId}/students` | professor da oferta ou secretaria | Alunos matriculados na turma |
+| POST | `/api/enrollments` | aluno | Matricula o aluno logado |
+| GET | `/api/enrollments/me?curriculumId=` | aluno | Matrículas do aluno logado |
+| PATCH | `/api/enrollments/{id}/cancel` | aluno dono | Cancela a matrícula |
+| GET | `/api/billing-notifications` | secretaria | Notificações enviadas ao sistema de cobranças |
+
+A documentação completa, com os formatos de entrada e saída, está no Swagger (`/swagger-ui.html`).
 
 ---
 
 ## 🧪 Testes
 
-🚧 Em construção.
+### Como rodar
+
+```bash
+cd backend
+./mvnw test          # 140 testes do back-end
+
+cd ../frontend
+npm run lint
+npm run build
+```
+
+Os testes não usam banco: os services são testados com **JUnit 5 + Mockito** e os controllers com **MockMvc em modo standalone**. A data de hoje vem de um `Clock` fixo, então as regras de período são testadas em qualquer dia. O GitHub Actions roda os mesmos comandos a cada push.
+
+### O que cobrem
+
+| Área | Classes de teste | Exemplos do que verificam |
+| --- | --- | --- |
+| Regras do modelo | `CurriculumTest`, `EnrollmentPeriodTest`, `OfferingTest`, `EnrollmentTest` | Status do período nas quatro situações (inclusive com o fuso de São Paulo), oferta repetida, semestre encerrado só leitura, regra dos 3 alunos, vaga até 60 |
+| Matrículas | `EnrollmentServiceTest` | 5ª obrigatória e 3ª optativa recusadas, mesma disciplina duas vezes, 61º aluno, período fechado, cancelar matrícula de outro aluno (403), vaga liberada após cancelamento, lista de alunos por perfil |
+| Currículo e encerramento | `CurriculumServiceTest` | Semestre repetido, currículo atual, oferta com matrícula ativa, encerramento antes do início e repetido, confirmação e cancelamento das matrículas, notificação final |
+| Cobranças | `BillingNotifierTest` | Lista e créditos certos após matrícula, cancelamento e encerramento |
+| Cadastros | `CourseServiceTest`, `DisciplineServiceTest`, `ProfessorServiceTest`, `StudentServiceTest` | Duplicados, código em maiúsculas, curso inexistente, exclusões bloqueadas, senha em branco mantendo a antiga, nenhuma resposta com senha |
+| Segurança e login | `JwtServiceTest`, `AuthServiceTest`, `UserServiceTest` | Token válido, adulterado e expirado; senha certa, errada e usuário inexistente; busca nas três coleções |
+| API e erros | `GlobalExceptionHandlerTest`, `CourseControllerTest`, `CurriculumControllerTest`, `StatusControllerTest` | Formato de erro para 400, 401, 403, 404, 409, 500 e 503; validação com `fieldErrors` |
+| Carga inicial | `DataSeederTest` | Secretaria com senha em hash, dados de demonstração criados uma única vez |
+
+---
+
+## 💡 Interpretações e Limitações
+
+### Interpretações do enunciado
+
+- **"4 disciplinas como 1ª opção" e "2 alternativas"** viraram **obrigatórias** (até 4) e **optativas** (até 2). O aluno pode cursar as 6 ao mesmo tempo.
+- **Encerramento do período:** é feito pela secretaria, com um botão, a partir da data de início. Encerrar antes da data de fim antecipa o fim. Foi escolhido em vez de um agendamento automático por ser mais fácil de demonstrar.
+- **Sistema de cobranças:** é externo ao sistema e foi simulado. Cada notificação vira um documento na coleção `billing_notifications` e uma linha no log do back-end, e a secretaria consulta tudo na tela Cobranças.
+- **Conteúdo da notificação:** leva sempre a lista atual de disciplinas ativas do aluno no semestre, com o total de créditos. No encerramento, cada aluno recebe uma notificação final só com as disciplinas confirmadas, mesmo que a lista fique vazia.
+
+### Limitações conhecidas
+
+- Dois alunos pegando a última vaga no mesmo instante podem passar de 60, porque a contagem e a gravação não acontecem numa operação só. A correção seria um contador na oferta com atualização condicional atômica ou uma transação do MongoDB, que ficaram fora do protótipo.
+- O sistema de cobranças é simulado.
+- Não há recuperação de senha: a secretaria redefine a senha na edição do aluno ou do professor.
+- O back-end não sobe se o MongoDB Atlas estiver inacessível, porque cria os índices únicos na inicialização. Se o banco cair com o back-end já no ar, a tela de login mostra o aviso de banco indisponível.
+- Não há exclusão de currículo: um semestre criado fica no histórico.
+
+---
+
+## 🔗 Documentações Utilizadas
+
+* 📖 [Spring Boot](https://docs.spring.io/spring-boot/index.html)
+* 📖 [Spring Data MongoDB](https://docs.spring.io/spring-data/mongodb/reference/)
+* 📖 [Spring Security](https://docs.spring.io/spring-security/reference/)
+* 📖 [JJWT](https://github.com/jwtk/jjwt)
+* 📖 [springdoc-openapi](https://springdoc.org/)
+* 📖 [MongoDB Atlas](https://www.mongodb.com/docs/atlas/)
+* 📖 [React](https://react.dev/reference/react)
+* 📖 [React Router](https://reactrouter.com/)
+* 📖 [Vite](https://vite.dev/config/)
+* 📖 [PlantUML](https://plantuml.com/)
+* 📖 [GitHub Actions](https://docs.github.com/actions)
+* 📖 [Template de README do Prof. Dr. João Paulo Aramuni](https://github.com/joaopauloaramuni/desenvolvimento-e-integracao-de-aplicacoes-web/blob/main/TEMPLATES/template_README.md)
 
 ---
 
