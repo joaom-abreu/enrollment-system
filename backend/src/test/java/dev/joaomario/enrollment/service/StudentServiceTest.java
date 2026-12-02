@@ -8,6 +8,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Student;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.StudentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,9 @@ class StudentServiceTest {
     private CourseRepository courseRepository;
 
     @Mock
+    private EnrollmentRepository enrollmentRepository;
+
+    @Mock
     private UserService userService;
 
     @Mock
@@ -54,8 +58,8 @@ class StudentServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
-        studentService = new StudentService(studentRepository, courseRepository, userService, passwordEncoder,
-                fixedClock);
+        studentService = new StudentService(studentRepository, courseRepository, enrollmentRepository, userService,
+                passwordEncoder, fixedClock);
     }
 
     private Course softwareEngineering() {
@@ -143,6 +147,18 @@ class StudentServiceTest {
                 new StudentUpdateRequest("nova-senha-123", "Maria", "2027001", "course-1"));
 
         assertThat(student.getPasswordHash()).isEqualTo("hash-novo");
+    }
+
+    @Test
+    void rejectsDeletingStudentWithEnrollments() {
+        Student student = new Student("aluno.maria", "hash", "Maria", NOW, "2027001", "course-1");
+        when(studentRepository.findById("student-1")).thenReturn(Optional.of(student));
+        when(enrollmentRepository.existsByStudentId("student-1")).thenReturn(true);
+
+        assertThatThrownBy(() -> studentService.delete("student-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Não é possível excluir um aluno com matrículas.");
+        verify(studentRepository, never()).delete(any());
     }
 
     @Test

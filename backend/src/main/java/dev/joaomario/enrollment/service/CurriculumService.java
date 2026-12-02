@@ -12,10 +12,12 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.model.EnrollmentPeriod;
+import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.Offering;
 import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import org.springframework.stereotype.Service;
 
@@ -36,19 +38,23 @@ public class CurriculumService {
     private static final String DUPLICATE_SEMESTER_MESSAGE = "Já existe um currículo para este semestre.";
     private static final String DISCIPLINE_NOT_FOUND_MESSAGE = "Disciplina não encontrada.";
     private static final String PROFESSOR_NOT_FOUND_MESSAGE = "Professor não encontrado.";
+    private static final String HAS_ACTIVE_ENROLLMENTS_MESSAGE =
+            "Não é possível remover uma oferta com matrículas ativas.";
     private static final String SEMESTER_FIELD = "semester";
-    private static final long NO_ENROLLMENTS_YET = 0;
 
     private final CurriculumRepository curriculumRepository;
     private final DisciplineRepository disciplineRepository;
     private final ProfessorRepository professorRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final Clock clock;
 
     public CurriculumService(CurriculumRepository curriculumRepository, DisciplineRepository disciplineRepository,
-                             ProfessorRepository professorRepository, Clock clock) {
+                             ProfessorRepository professorRepository, EnrollmentRepository enrollmentRepository,
+                             Clock clock) {
         this.curriculumRepository = curriculumRepository;
         this.disciplineRepository = disciplineRepository;
         this.professorRepository = professorRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.clock = clock;
     }
 
@@ -102,6 +108,10 @@ public class CurriculumService {
 
     public void removeOffering(String id, String disciplineId) {
         Curriculum curriculum = findCurriculum(id);
+        if (enrollmentRepository.existsByCurriculumIdAndDisciplineIdAndStatus(id, disciplineId,
+                EnrollmentStatus.ACTIVE)) {
+            throw new BusinessRuleException(HAS_ACTIVE_ENROLLMENTS_MESSAGE);
+        }
         curriculum.removeOffering(disciplineId);
         curriculumRepository.save(curriculum);
     }
@@ -128,16 +138,20 @@ public class CurriculumService {
                 .findAllById(offerings.stream().map(Offering::getProfessorId).toList()).stream()
                 .collect(Collectors.toMap(Professor::getId, Function.identity()));
         List<OfferingResponse> offeringResponses = offerings.stream()
-                .map(offering -> toOfferingResponse(offering, disciplines.get(offering.getDisciplineId()),
-                        professors.get(offering.getProfessorId())))
+                .map(offering -> toOfferingResponse(curriculum.getId(), offering,
+                        disciplines.get(offering.getDisciplineId()), professors.get(offering.getProfessorId())))
                 .sorted(Comparator.comparing(OfferingResponse::code))
                 .toList();
         return new CurriculumResponse(curriculum.getId(), curriculum.getSemester(), periodResponse, offeringResponses);
     }
 
-    private OfferingResponse toOfferingResponse(Offering offering, Discipline discipline, Professor professor) {
+    private OfferingResponse toOfferingResponse(String curriculumId, Offering offering, Discipline discipline,
+                                                Professor professor) {
+        long activeEnrollments = enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatus(curriculumId,
+                offering.getDisciplineId(), EnrollmentStatus.ACTIVE);
+        long vacancies = Math.max(0, Offering.MAX_STUDENTS - activeEnrollments);
         return new OfferingResponse(offering.getDisciplineId(), discipline.getCode(), discipline.getName(),
                 discipline.getCredits(), offering.getProfessorId(), professor.getName(), offering.getStatus(),
-                NO_ENROLLMENTS_YET, Offering.MAX_STUDENTS - NO_ENROLLMENTS_YET);
+                activeEnrollments, vacancies);
     }
 }

@@ -1,5 +1,6 @@
 package dev.joaomario.enrollment.model;
 
+import dev.joaomario.enrollment.exception.BusinessRuleException;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -7,6 +8,8 @@ import java.time.Instant;
 
 @Document("enrollments")
 public class Enrollment {
+
+    private static final String NOT_ACTIVE_MESSAGE = "Esta matrícula não está ativa.";
 
     @Id
     private String id;
@@ -33,15 +36,19 @@ public class Enrollment {
     }
 
     public boolean isActive() {
-        throw new UnsupportedOperationException("Não implementado");
+        return status == EnrollmentStatus.ACTIVE;
     }
 
     public boolean belongsTo(String studentId) {
-        throw new UnsupportedOperationException("Não implementado");
+        return this.studentId.equals(studentId);
     }
 
     public void cancel(Instant now) {
-        throw new UnsupportedOperationException("Não implementado");
+        if (!isActive()) {
+            throw new BusinessRuleException(NOT_ACTIVE_MESSAGE);
+        }
+        status = EnrollmentStatus.CANCELLED;
+        cancelledAt = now;
     }
 
     public void confirm() {

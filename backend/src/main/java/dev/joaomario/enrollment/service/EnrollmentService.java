@@ -1,0 +1,155 @@
+package dev.joaomario.enrollment.service;
+
+import dev.joaomario.enrollment.dto.enrollment.EnrolledDisciplineResponse;
+import dev.joaomario.enrollment.dto.enrollment.EnrollmentRequest;
+import dev.joaomario.enrollment.dto.enrollment.EnrollmentResponse;
+import dev.joaomario.enrollment.exception.BusinessRuleException;
+import dev.joaomario.enrollment.exception.ForbiddenException;
+import dev.joaomario.enrollment.exception.NotFoundException;
+import dev.joaomario.enrollment.model.Curriculum;
+import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.Enrollment;
+import dev.joaomario.enrollment.model.EnrollmentStatus;
+import dev.joaomario.enrollment.model.EnrollmentType;
+import dev.joaomario.enrollment.model.Offering;
+import dev.joaomario.enrollment.repository.CurriculumRepository;
+import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
+import dev.joaomario.enrollment.security.CurrentUserProvider;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class EnrollmentService {
+
+    private static final String CURRICULUM_NOT_FOUND_MESSAGE = "Currículo não encontrado.";
+    private static final String ENROLLMENT_NOT_FOUND_MESSAGE = "Matrícula não encontrada.";
+    private static final String NOT_OFFERED_MESSAGE = "Esta disciplina não está ofertada neste semestre.";
+    private static final String PERIOD_CLOSED_MESSAGE = "Período de matrículas fechado.";
+    private static final String ALREADY_ENROLLED_MESSAGE = "Você já está matriculado nesta disciplina.";
+    private static final String MANDATORY_LIMIT_MESSAGE =
+            "Você já tem %d matrículas obrigatórias ativas neste semestre.";
+    private static final String OPTIONAL_LIMIT_MESSAGE =
+            "Você já tem %d matrículas optativas ativas neste semestre.";
+    private static final String NO_VACANCY_MESSAGE = "Inscrições encerradas: a disciplina atingiu %d alunos.";
+    private static final String NOT_OWNER_MESSAGE = "Você só pode cancelar as suas matrículas.";
+
+    private final EnrollmentRepository enrollmentRepository;
+    private final CurriculumRepository curriculumRepository;
+    private final DisciplineRepository disciplineRepository;
+    private final CurrentUserProvider currentUserProvider;
+    private final Clock clock;
+
+    public EnrollmentService(EnrollmentRepository enrollmentRepository, CurriculumRepository curriculumRepository,
+                             DisciplineRepository disciplineRepository, CurrentUserProvider currentUserProvider,
+                             Clock clock) {
+        this.enrollmentRepository = enrollmentRepository;
+        this.curriculumRepository = curriculumRepository;
+        this.disciplineRepository = disciplineRepository;
+        this.currentUserProvider = currentUserProvider;
+        this.clock = clock;
+    }
+
+    public EnrollmentResponse enroll(EnrollmentRequest request) {
+        String studentId = currentUserProvider.getCurrentUser().getId();
+        Curriculum curriculum = findCurriculum(request.curriculumId());
+        requireOpenPeriod(curriculum);
+        Offering offering = curriculum.findOffering(request.disciplineId())
+                .orElseThrow(() -> new NotFoundException(NOT_OFFERED_MESSAGE));
+        requireNotEnrolledYet(studentId, curriculum.getId(), offering.getDisciplineId());
+        requireBelowTypeLimit(studentId, curriculum.getId(), request.type());
+        requireVacancy(curriculum.getId(), offering);
+        Enrollment enrollment = new Enrollment(studentId, curriculum.getId(), offering.getDisciplineId(),
+                request.type(), Instant.now(clock));
+        return toResponse(enrollmentRepository.save(enrollment), curriculum,
+                findDiscipline(offering.getDisciplineId()));
+    }
+
+    public List<EnrollmentResponse> listMine(String curriculumId) {
+        String studentId = currentUserProvider.getCurrentUser().getId();
+        List<Enrollment> enrollments = curriculumId == null
+                ? enrollmentRepository.findByStudentId(studentId)
+                : enrollmentRepository.findByStudentIdAndCurriculumId(studentId, curriculumId);
+        Map<String, Curriculum> curricula = curriculumRepository
+                .findAllById(enrollments.stream().map(Enrollment::getCurriculumId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Curriculum::getId, Function.identity()));
+        Map<String, Discipline> disciplines = disciplineRepository
+                .findAllById(enrollments.stream().map(Enrollment::getDisciplineId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Discipline::getId, Function.identity()));
+        return enrollments.stream()
+                .map(enrollment -> toResponse(enrollment, curricula.get(enrollment.getCurriculumId()),
+                        disciplines.get(enrollment.getDisciplineId())))
+                .sorted(Comparator.comparing(EnrollmentResponse::semester).reversed()
+                        .thenComparing(response -> response.discipline().code()))
+                .toList();
+    }
+
+    public EnrollmentResponse cancel(String id) {
+        String studentId = currentUserProvider.getCurrentUser().getId();
+        Enrollment enrollment = enrollmentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(ENROLLMENT_NOT_FOUND_MESSAGE));
+        if (!enrollment.belongsTo(studentId)) {
+            throw new ForbiddenException(NOT_OWNER_MESSAGE);
+        }
+        Curriculum curriculum = findCurriculum(enrollment.getCurriculumId());
+        requireOpenPeriod(curriculum);
+        enrollment.cancel(Instant.now(clock));
+        return toResponse(enrollmentRepository.save(enrollment), curriculum,
+                findDiscipline(enrollment.getDisciplineId()));
+    }
+
+    private void requireOpenPeriod(Curriculum curriculum) {
+        if (!curriculum.isEnrollmentOpen(LocalDate.now(clock))) {
+            throw new BusinessRuleException(PERIOD_CLOSED_MESSAGE);
+        }
+    }
+
+    private void requireNotEnrolledYet(String studentId, String curriculumId, String disciplineId) {
+        if (enrollmentRepository.existsByStudentIdAndCurriculumIdAndDisciplineIdAndStatus(studentId, curriculumId,
+                disciplineId, EnrollmentStatus.ACTIVE)) {
+            throw new BusinessRuleException(ALREADY_ENROLLED_MESSAGE);
+        }
+    }
+
+    private void requireBelowTypeLimit(String studentId, String curriculumId, EnrollmentType type) {
+        long activeOfType = enrollmentRepository.countByStudentIdAndCurriculumIdAndTypeAndStatus(studentId,
+                curriculumId, type, EnrollmentStatus.ACTIVE);
+        if (activeOfType >= type.getMaxPerSemester()) {
+            String message = type == EnrollmentType.MANDATORY ? MANDATORY_LIMIT_MESSAGE : OPTIONAL_LIMIT_MESSAGE;
+            throw new BusinessRuleException(message.formatted(type.getMaxPerSemester()));
+        }
+    }
+
+    private void requireVacancy(String curriculumId, Offering offering) {
+        long activeEnrollments = enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatus(curriculumId,
+                offering.getDisciplineId(), EnrollmentStatus.ACTIVE);
+        if (!offering.hasVacancy(activeEnrollments)) {
+            throw new BusinessRuleException(NO_VACANCY_MESSAGE.formatted(Offering.MAX_STUDENTS));
+        }
+    }
+
+    private Curriculum findCurriculum(String id) {
+        return curriculumRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(CURRICULUM_NOT_FOUND_MESSAGE));
+    }
+
+    private Discipline findDiscipline(String id) {
+        return disciplineRepository.findById(id).orElseThrow(() -> new NotFoundException(NOT_OFFERED_MESSAGE));
+    }
+
+    private EnrollmentResponse toResponse(Enrollment enrollment, Curriculum curriculum, Discipline discipline) {
+        EnrolledDisciplineResponse disciplineResponse = new EnrolledDisciplineResponse(discipline.getId(),
+                discipline.getCode(), discipline.getName(), discipline.getCredits());
+        return new EnrollmentResponse(enrollment.getId(), curriculum.getId(), curriculum.getSemester(),
+                disciplineResponse, enrollment.getType(), enrollment.getStatus(), enrollment.getEnrolledAt(),
+                enrollment.getCancelledAt());
+    }
+}

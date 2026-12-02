@@ -9,11 +9,13 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Curriculum;
 import dev.joaomario.enrollment.model.Discipline;
 import dev.joaomario.enrollment.model.EnrollmentPeriod;
+import dev.joaomario.enrollment.model.EnrollmentStatus;
 import dev.joaomario.enrollment.model.OfferingStatus;
 import dev.joaomario.enrollment.model.PeriodStatus;
 import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.repository.CurriculumRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.ProfessorRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,13 +54,16 @@ class CurriculumServiceTest {
     @Mock
     private ProfessorRepository professorRepository;
 
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
+
     private CurriculumService curriculumService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
         curriculumService = new CurriculumService(curriculumRepository, disciplineRepository, professorRepository,
-                fixedClock);
+                enrollmentRepository, fixedClock);
     }
 
     private static Curriculum curriculum(String id, String semester, LocalDate start, LocalDate end) {
@@ -181,6 +186,39 @@ class CurriculumServiceTest {
         assertThatThrownBy(() -> curriculumService.addOffering("c-1", new OfferingRequest("missing", "p-1")))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Disciplina não encontrada.");
+    }
+
+    @Test
+    void offeringResponseCountsActiveEnrollmentsAndVacancies() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
+        curriculum.addOffering("d-1", "p-1");
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(disciplineRepository.findAllById(anyList()))
+                .thenReturn(List.of(withId(new Discipline("ES-201", "Programação Modular", 4, "course-1"), "d-1")));
+        when(professorRepository.findAllById(anyList()))
+                .thenReturn(List.of(withId(new Professor("prof.ana", "hash", "Ana", NOW), "p-1")));
+        when(enrollmentRepository.countByCurriculumIdAndDisciplineIdAndStatus("c-1", "d-1", EnrollmentStatus.ACTIVE))
+                .thenReturn(58L);
+
+        CurriculumResponse response = curriculumService.get("c-1");
+
+        assertThat(response.offerings().getFirst().activeEnrollments()).isEqualTo(58);
+        assertThat(response.offerings().getFirst().vacancies()).isEqualTo(2);
+    }
+
+    @Test
+    void removingAnOfferingWithActiveEnrollmentsIsRejected() {
+        Curriculum curriculum = curriculum("c-1", "2027/1", TODAY, TODAY.plusDays(14));
+        curriculum.addOffering("d-1", "p-1");
+        when(curriculumRepository.findById("c-1")).thenReturn(Optional.of(curriculum));
+        when(enrollmentRepository.existsByCurriculumIdAndDisciplineIdAndStatus("c-1", "d-1", EnrollmentStatus.ACTIVE))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> curriculumService.removeOffering("c-1", "d-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Não é possível remover uma oferta com matrículas ativas.");
+        assertThat(curriculum.findOffering("d-1")).isPresent();
+        verify(curriculumRepository, never()).save(any());
     }
 
     @Test

@@ -8,6 +8,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Student;
 import dev.joaomario.enrollment.repository.CourseRepository;
+import dev.joaomario.enrollment.repository.EnrollmentRepository;
 import dev.joaomario.enrollment.repository.StudentRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,19 +26,23 @@ public class StudentService {
     private static final String COURSE_NOT_FOUND_MESSAGE = "Curso não encontrado.";
     private static final String USERNAME_TAKEN_MESSAGE = "Este nome de usuário já está em uso.";
     private static final String REGISTRATION_TAKEN_MESSAGE = "Já existe um aluno com este número de matrícula.";
+    private static final String HAS_ENROLLMENTS_MESSAGE = "Não é possível excluir um aluno com matrículas.";
     private static final String USERNAME_FIELD = "username";
     private static final String REGISTRATION_FIELD = "registrationNumber";
 
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public StudentService(StudentRepository studentRepository, CourseRepository courseRepository,
-                          UserService userService, PasswordEncoder passwordEncoder, Clock clock) {
+                          EnrollmentRepository enrollmentRepository, UserService userService,
+                          PasswordEncoder passwordEncoder, Clock clock) {
         this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -82,7 +87,11 @@ public class StudentService {
     }
 
     public void delete(String id) {
-        studentRepository.delete(findStudent(id));
+        Student student = findStudent(id);
+        if (enrollmentRepository.existsByStudentId(id)) {
+            throw new BusinessRuleException(HAS_ENROLLMENTS_MESSAGE);
+        }
+        studentRepository.delete(student);
     }
 
     private Student findStudent(String id) {

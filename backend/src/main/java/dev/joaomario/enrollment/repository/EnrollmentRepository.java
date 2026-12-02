@@ -1,0 +1,29 @@
+package dev.joaomario.enrollment.repository;
+
+import dev.joaomario.enrollment.model.Enrollment;
+import dev.joaomario.enrollment.model.EnrollmentStatus;
+import dev.joaomario.enrollment.model.EnrollmentType;
+import org.springframework.data.mongodb.repository.MongoRepository;
+
+import java.util.List;
+
+public interface EnrollmentRepository extends MongoRepository<Enrollment, String> {
+
+    List<Enrollment> findByStudentId(String studentId);
+
+    List<Enrollment> findByStudentIdAndCurriculumId(String studentId, String curriculumId);
+
+    long countByCurriculumIdAndDisciplineIdAndStatus(String curriculumId, String disciplineId,
+                                                     EnrollmentStatus status);
+
+    long countByStudentIdAndCurriculumIdAndTypeAndStatus(String studentId, String curriculumId, EnrollmentType type,
+                                                         EnrollmentStatus status);
+
+    boolean existsByStudentIdAndCurriculumIdAndDisciplineIdAndStatus(String studentId, String curriculumId,
+                                                                     String disciplineId, EnrollmentStatus status);
+
+    boolean existsByCurriculumIdAndDisciplineIdAndStatus(String curriculumId, String disciplineId,
+                                                         EnrollmentStatus status);
+
+    boolean existsByStudentId(String studentId);
+}

@@ -19,7 +19,7 @@ public class Offering {
     }
 
     public boolean hasVacancy(long activeEnrollments) {
-        throw new UnsupportedOperationException("Não implementado");
+        return status == OfferingStatus.OPEN && activeEnrollments < MAX_STUDENTS;
     }
 
     public void confirmOrCancel(long activeEnrollments) {
