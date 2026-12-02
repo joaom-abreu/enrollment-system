@@ -2,15 +2,19 @@ package dev.joaomario.enrollment.config;
 
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.model.Discipline;
+import dev.joaomario.enrollment.model.Professor;
 import dev.joaomario.enrollment.model.Secretary;
+import dev.joaomario.enrollment.model.Student;
 import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.ProfessorRepository;
 import dev.joaomario.enrollment.repository.SecretaryRepository;
+import dev.joaomario.enrollment.repository.StudentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +23,7 @@ import java.time.Instant;
 import java.util.List;
 
 @Component
+@EnableConfigurationProperties(SeedProperties.class)
 public class DataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
@@ -37,46 +42,66 @@ public class DataSeeder implements ApplicationRunner {
             new DemoDiscipline("ES-301", "Arquitetura de Software", 4),
             new DemoDiscipline("ES-302", "Teste de Software", 2)
     );
+    private static final List<DemoProfessor> DEMO_PROFESSORS = List.of(
+            new DemoProfessor("prof.ana", "Ana Ribeiro"),
+            new DemoProfessor("prof.bruno", "Bruno Carvalho"),
+            new DemoProfessor("prof.carla", "Carla Nogueira")
+    );
+    private static final List<DemoStudent> DEMO_STUDENTS = List.of(
+            new DemoStudent("aluno.maria", "Maria Fernandes", "2027001"),
+            new DemoStudent("aluno.pedro", "Pedro Antunes", "2027002"),
+            new DemoStudent("aluno.julia", "Júlia Moreira", "2027003"),
+            new DemoStudent("aluno.lucas", "Lucas Barbosa", "2027004"),
+            new DemoStudent("aluno.sofia", "Sofia Teixeira", "2027005")
+    );
 
     private final SecretaryRepository secretaryRepository;
+    private final ProfessorRepository professorRepository;
+    private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final DisciplineRepository disciplineRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
-    private final String secretaryPassword;
-    private final boolean demoDataEnabled;
+    private final SeedProperties seedProperties;
 
-    public DataSeeder(SecretaryRepository secretaryRepository, CourseRepository courseRepository,
+    public DataSeeder(SecretaryRepository secretaryRepository, ProfessorRepository professorRepository,
+                      StudentRepository studentRepository, CourseRepository courseRepository,
                       DisciplineRepository disciplineRepository, PasswordEncoder passwordEncoder, Clock clock,
-                      @Value("${app.seed.secretary-password}") String secretaryPassword,
-                      @Value("${app.seed.demo-data}") boolean demoDataEnabled) {
+                      SeedProperties seedProperties) {
         this.secretaryRepository = secretaryRepository;
+        this.professorRepository = professorRepository;
+        this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
         this.disciplineRepository = disciplineRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
-        this.secretaryPassword = secretaryPassword;
-        this.demoDataEnabled = demoDataEnabled;
+        this.seedProperties = seedProperties;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         seedSecretary();
-        if (demoDataEnabled) {
-            seedDemoCourses();
+        if (!seedProperties.demoData()) {
+            return;
         }
+        Course softwareEngineering = seedDemoCourses();
+        if (seedProperties.demoPassword() == null || seedProperties.demoPassword().isBlank()) {
+            log.warn("SEED_DEMO_PASSWORD não definida: professores e alunos de demonstração não foram criados.");
+            return;
+        }
+        seedDemoUsers(softwareEngineering);
     }
 
     private void seedSecretary() {
         if (secretaryRepository.existsByUsername(SECRETARY_USERNAME)) {
             return;
         }
-        String passwordHash = passwordEncoder.encode(secretaryPassword);
+        String passwordHash = passwordEncoder.encode(seedProperties.secretaryPassword());
         secretaryRepository.save(new Secretary(SECRETARY_USERNAME, passwordHash, SECRETARY_NAME, Instant.now(clock)));
         log.info("Conta inicial da secretaria criada com o usuário '{}'.", SECRETARY_USERNAME);
     }
 
-    private void seedDemoCourses() {
+    private Course seedDemoCourses() {
         Course softwareEngineering = findOrCreateCourse(SOFTWARE_ENGINEERING);
         findOrCreateCourse(COMPUTER_SCIENCE);
         for (DemoDiscipline demo : DEMO_DISCIPLINES) {
@@ -86,6 +111,7 @@ public class DataSeeder implements ApplicationRunner {
                 log.info("Disciplina de demonstração criada: {}.", demo.code());
             }
         }
+        return softwareEngineering;
     }
 
     private Course findOrCreateCourse(String name) {
@@ -95,6 +121,30 @@ public class DataSeeder implements ApplicationRunner {
         });
     }
 
+    private void seedDemoUsers(Course course) {
+        String passwordHash = passwordEncoder.encode(seedProperties.demoPassword());
+        Instant now = Instant.now(clock);
+        for (DemoProfessor demo : DEMO_PROFESSORS) {
+            if (!professorRepository.existsByUsername(demo.username())) {
+                professorRepository.save(new Professor(demo.username(), passwordHash, demo.name(), now));
+                log.info("Professor de demonstração criado: {}.", demo.username());
+            }
+        }
+        for (DemoStudent demo : DEMO_STUDENTS) {
+            if (!studentRepository.existsByUsername(demo.username())) {
+                studentRepository.save(new Student(demo.username(), passwordHash, demo.name(), now,
+                        demo.registrationNumber(), course.getId()));
+                log.info("Aluno de demonstração criado: {}.", demo.username());
+            }
+        }
+    }
+
     private record DemoDiscipline(String code, String name, int credits) {
+    }
+
+    private record DemoProfessor(String username, String name) {
+    }
+
+    private record DemoStudent(String username, String name, String registrationNumber) {
     }
 }

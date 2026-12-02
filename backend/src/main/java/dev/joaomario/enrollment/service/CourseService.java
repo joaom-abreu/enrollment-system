@@ -7,6 +7,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,14 +18,18 @@ public class CourseService {
     private static final String NOT_FOUND_MESSAGE = "Curso não encontrado.";
     private static final String DUPLICATE_NAME_MESSAGE = "Já existe um curso com este nome.";
     private static final String HAS_DISCIPLINES_MESSAGE = "Não é possível excluir um curso que tem disciplinas.";
+    private static final String HAS_STUDENTS_MESSAGE = "Não é possível excluir um curso que tem alunos.";
     private static final String NAME_FIELD = "name";
 
     private final CourseRepository courseRepository;
     private final DisciplineRepository disciplineRepository;
+    private final StudentRepository studentRepository;
 
-    public CourseService(CourseRepository courseRepository, DisciplineRepository disciplineRepository) {
+    public CourseService(CourseRepository courseRepository, DisciplineRepository disciplineRepository,
+                         StudentRepository studentRepository) {
         this.courseRepository = courseRepository;
         this.disciplineRepository = disciplineRepository;
+        this.studentRepository = studentRepository;
     }
 
     public List<CourseResponse> list() {
@@ -55,6 +60,9 @@ public class CourseService {
         Course course = findCourse(id);
         if (disciplineRepository.existsByCourseId(id)) {
             throw new BusinessRuleException(HAS_DISCIPLINES_MESSAGE);
+        }
+        if (studentRepository.existsByCourseId(id)) {
+            throw new BusinessRuleException(HAS_STUDENTS_MESSAGE);
         }
         courseRepository.delete(course);
     }

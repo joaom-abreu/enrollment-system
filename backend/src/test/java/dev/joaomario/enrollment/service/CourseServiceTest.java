@@ -7,6 +7,7 @@ import dev.joaomario.enrollment.exception.NotFoundException;
 import dev.joaomario.enrollment.model.Course;
 import dev.joaomario.enrollment.repository.CourseRepository;
 import dev.joaomario.enrollment.repository.DisciplineRepository;
+import dev.joaomario.enrollment.repository.StudentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,6 +32,9 @@ class CourseServiceTest {
 
     @Mock
     private DisciplineRepository disciplineRepository;
+
+    @Mock
+    private StudentRepository studentRepository;
 
     @InjectMocks
     private CourseService courseService;
@@ -101,10 +105,24 @@ class CourseServiceTest {
     }
 
     @Test
-    void deletesCourseWithoutDisciplines() {
+    void rejectsDeletingCourseWithStudents() {
+        Course course = new Course("Engenharia de Software", 240);
+        when(courseRepository.findById("course-1")).thenReturn(Optional.of(course));
+        when(disciplineRepository.existsByCourseId("course-1")).thenReturn(false);
+        when(studentRepository.existsByCourseId("course-1")).thenReturn(true);
+
+        assertThatThrownBy(() -> courseService.delete("course-1"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Não é possível excluir um curso que tem alunos.");
+        verify(courseRepository, never()).delete(any());
+    }
+
+    @Test
+    void deletesCourseWithoutDisciplinesOrStudents() {
         Course course = new Course("Ciência da Computação", 240);
         when(courseRepository.findById("course-2")).thenReturn(Optional.of(course));
         when(disciplineRepository.existsByCourseId("course-2")).thenReturn(false);
+        when(studentRepository.existsByCourseId("course-2")).thenReturn(false);
 
         courseService.delete("course-2");
 
